@@ -4430,33 +4430,42 @@ router.get('/zeiterfassung/gl/:glId', requireSelfOrAdmin(req => req.params.glId)
     const { glId } = req.params;
     const freshClient = createFreshClient();
     const { limit, offset } = req.query;
-    
-    let query = freshClient
-      .from('fb_zeiterfassung_submissions')
-      .select(`
-        *,
-        market:markets (id, name, chain, address, postal_code, city),
-        fragebogen:fb_fragebogen (id, name)
-      `)
-      .eq('gebietsleiter_id', glId)
-      .order('created_at', { ascending: false });
-    
-    if (limit) {
-      query = query.limit(parseInt(limit as string));
+    const pageSize = 1000;
+    const validInteger = (value: unknown, minimum: number) => typeof value === 'string'
+      && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= minimum;
+    if ((limit !== undefined && !validInteger(limit, 1))
+      || (offset !== undefined && (!validInteger(offset, 0) || Number(offset) > Number.MAX_SAFE_INTEGER - pageSize))) {
+      return res.status(400).json({ error: 'Limit und Offset müssen gültige ganze Zahlen sein.' });
     }
-    
-    if (offset) {
-      query = query.range(
-        parseInt(offset as string),
-        parseInt(offset as string) + parseInt(limit as string || '10') - 1
-      );
+
+    // The history view needs every visit for its totals. PostgREST otherwise
+    // silently caps this query at 1,000 rows, just like an oversized .limit().
+    // Keep explicit pagination, including the existing offset-only size of 10.
+    let remaining = limit !== undefined ? Number(limit) : offset !== undefined ? 10 : Infinity;
+    let from = offset !== undefined ? Number(offset) : 0;
+    const entries: any[] = [];
+    while (remaining > 0) {
+      const size = Math.min(pageSize, remaining);
+      const { data, error } = await freshClient
+        .from('fb_zeiterfassung_submissions')
+        .select(`
+          *,
+          market:markets (id, name, chain, address, postal_code, city),
+          fragebogen:fb_fragebogen (id, name)
+        `)
+        .eq('gebietsleiter_id', glId)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, from + size - 1);
+      if (error) throw error;
+      const rows = data || [];
+      entries.push(...rows);
+      if (rows.length < size) break;
+      from += rows.length;
+      remaining -= rows.length;
     }
-    
-    const { data, error } = await query;
-    
-    if (error) throw error;
-    
-    res.json(data);
+
+    res.json(entries);
   } catch (error: any) {
     console.error('Error fetching zeiterfassung');
     sendInternalError(res);
