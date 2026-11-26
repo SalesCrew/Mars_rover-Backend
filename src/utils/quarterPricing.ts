@@ -29,7 +29,7 @@ export async function prepareWaveCatalog(client: any, body: any, existingWaveId?
   for (const [type, field, table] of types) {
     let existing: any[] = [];
     if (existingWaveId) {
-      const result = await client.from(table).select('id, name, item_value, artikel_nr, catalog_key, catalog_ve_size, catalog_order_price').eq('welle_id', existingWaveId);
+      const result = await client.from(table).select('id, name, item_value, artikel_nr, ve, ve_size, vpe, catalog_key, catalog_ve_size, catalog_order_price').eq('welle_id', existingWaveId);
       if (result.error) throw result.error;
       existing = result.data || [];
     }
@@ -41,9 +41,18 @@ export async function prepareWaveCatalog(client: any, body: any, existingWaveId?
         continue;
       }
       if (previous && item.catalogKey && item.catalogKey !== previous.catalog_key) {
+        const product = byKey.get(item.catalogKey);
+        const article = previous.artikel_nr?.trim();
+        const matches = rows.filter(p => p.item_type === type && p.artikel_nr === article);
+        const units = [previous.ve, previous.ve_size, previous.vpe].filter(v => v != null).map(Number);
+        // Linking the same legacy article is not a product replacement. Never
+        // infer identity from its name or change the unit of existing bookings.
+        const sameLegacyArticle = !previous.catalog_key && article && product
+          && matches.length === 1 && matches[0].catalog_key === product.catalog_key
+          && (type !== 'einzelprodukt' || (units.length > 0 && units.every(v => Number.isInteger(v) && v > 0 && v === product.units_per_ve)));
         const result = await client.from('wellen_submissions').select('id').eq('welle_id', existingWaveId).eq('item_type', type).eq('item_id', previous.id).limit(1);
         if (result.error) throw result.error;
-        if (result.data?.length) throw new CatalogError('Dieser Artikel hat bereits Buchungen. Bitte einen neuen Katalogartikel als zusätzliche Zeile anlegen.');
+        if (result.data?.length && !sameLegacyArticle) throw new CatalogError('Dieser Artikel hat bereits Buchungen. Nur dieselbe eindeutige Artikelnummer mit unveränderter VE kann verknüpft werden. Andere Katalogartikel bitte als zusätzliche Zeile anlegen.');
       }
       if (!item.catalogKey) {
         if (previous && !previous.catalog_key) {
@@ -58,11 +67,13 @@ export async function prepareWaveCatalog(client: any, body: any, existingWaveId?
       Object.assign(item, {
         name: product.name, artikelNr: product.artikel_nr, catalogKey: product.catalog_key,
         catalogVeSize: product.units_per_ve, catalogOrderPrice: Number(product.price_per_order),
+        ve: product.units_per_ve,
         itemValue: Number(product.price_per_order) / (type === 'einzelprodukt' ? product.units_per_ve : 1),
       });
       if (previous) {
         // Changing a definition must never silently assign today's price to its history.
         item.itemValue = previous.item_value;
+        if (!previous.catalog_key && previous.artikel_nr?.trim() === product.artikel_nr) item.name = previous.name;
       }
     }
   }
