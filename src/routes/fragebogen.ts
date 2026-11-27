@@ -1,5 +1,6 @@
 import { hasAdminReadAccess, requireAdminRead, AuthRequest, getAuthenticatedGlId, requireAdmin, requireOwnedRowOrAdmin, requireSelfOrAdmin } from '../middleware/auth';
 import express, { Router, Request, Response } from 'express';
+import { isHomeofficeOnlyDay } from '../utils/homeofficeDay';
 import ExcelJS from 'exceljs';
 import { createFreshClient } from '../config/supabase';
 import { sendCodedError, sendInternalError } from '../utils/httpErrors';
@@ -5240,13 +5241,14 @@ router.patch('/day-tracking/update-times', requireSelfOrAdmin(req => req.body.ge
     const nextStartKm = hasStartKm ? parsedStartKm : normalizeExistingKm(existing.km_stand_start);
     const nextEndKm = hasEndKm ? parsedEndKm : normalizeExistingKm(existing.km_stand_end);
 
-    if (day_start_time !== undefined && nextStartKm === null) {
+    const kmRequired = !await isHomeofficeOnlyDay(freshClient, effectiveGlId, date);
+    if (kmRequired && day_start_time !== undefined && nextStartKm === null) {
       return res.status(400).json({
         error: 'Bitte gib den KM-Stand zur Startzeit ein.',
         code: 'KM_START_REQUIRED'
       });
     }
-    if (day_end_time !== undefined && nextEndKm === null) {
+    if (kmRequired && day_end_time !== undefined && nextEndKm === null) {
       return res.status(400).json({
         error: 'Bitte gib den KM-Stand zur Endzeit ein.',
         code: 'KM_END_REQUIRED'
@@ -5445,11 +5447,8 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
     if (hasStartKm && parsedStartKm === null) {
       return res.status(400).json({ error: 'km_stand_start is invalid', code: 'INVALID_KM_START' });
     }
-    if (parsedEndKm === null) {
-      return res.status(400).json({
-        error: 'Bitte gib den KM-Stand bei Tagesende ein.',
-        code: 'KM_END_REQUIRED'
-      });
+    if (hasKmStandInput(km_stand_end) && parsedEndKm === null) {
+      return res.status(400).json({ error: 'km_stand_end is invalid', code: 'INVALID_KM_END' });
     }
     
     // Get current day tracking record
@@ -5470,15 +5469,21 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
       return res.status(400).json({ error: 'day_start_time is missing', code: 'DAY_START_TIME_REQUIRED' });
     }
 
+    const kmRequired = !await isHomeofficeOnlyDay(freshClient, effectiveGlId, targetDate);
+    if (kmRequired && parsedEndKm === null) {
+      return res.status(400).json({
+        error: 'Bitte gib den KM-Stand bei Tagesende ein.', code: 'KM_END_REQUIRED'
+      });
+    }
     const existingStartKm = normalizeExistingKm(dayTracking.km_stand_start);
     const finalStartKm = existingStartKm !== null ? existingStartKm : parsedStartKm;
-    if (finalStartKm === null) {
+    if (kmRequired && finalStartKm === null) {
       return res.status(400).json({
         error: 'Bitte trage zuerst den Start-KM-Stand nach.',
         code: 'KM_START_REQUIRED'
       });
     }
-    if (parsedEndKm < finalStartKm) {
+    if (parsedEndKm !== null && finalStartKm !== null && parsedEndKm < finalStartKm) {
       return res.status(400).json({
         error: 'Der End-KM-Stand darf nicht kleiner als der Start-KM-Stand sein.',
         code: 'KM_END_BEFORE_START'
@@ -5486,7 +5491,7 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
     }
     
     // Get all market visits for the selected day to calculate totals
-    const { data: visits } = await freshClient
+    const { data: visits, error: visitsError } = await freshClient
       .from('fb_zeiterfassung_submissions')
       .select(FB_ZEITERFASSUNG_SELECT)
       .eq('gebietsleiter_id', effectiveGlId)
@@ -5494,21 +5499,27 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
       .lt('created_at', `${targetDate}T23:59:59`)
       .order('created_at', { ascending: true });
     
+    if (visitsError) throw visitsError;
+
     // Get all Unterbrechung entries for the selected day
-    const { data: unterbrechungen } = await freshClient
+    const { data: unterbrechungen, error: unterbrechungenError } = await freshClient
       .from('fb_zusatz_zeiterfassung')
       .select(FB_ZUSATZ_ZEITERFASSUNG_SELECT)
       .eq('gebietsleiter_id', effectiveGlId)
       .eq('entry_date', targetDate)
       .eq('reason', 'unterbrechung');
 
+    if (unterbrechungenError) throw unterbrechungenError;
+
     // Load all zusatz entries for the selected day to detect homeoffice-as-last-action
-    const { data: allZusatzToday } = await freshClient
+    const { data: allZusatzToday, error: zusatzError } = await freshClient
       .from('fb_zusatz_zeiterfassung')
       .select('reason, zeit_bis')
       .eq('gebietsleiter_id', effectiveGlId)
       .eq('entry_date', targetDate);
     
+    if (zusatzError) throw zusatzError;
+
     // Calculate totals
     let totalFahrzeitMinutes = 0;
     let totalBesuchszeitMinutes = 0;
@@ -5611,7 +5622,7 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
         status: force_close ? 'force_closed' : 'completed',
         km_stand_start: finalStartKm,
         km_stand_start_deferred: false,
-        km_stand_end: parsedEndKm
+        km_stand_end: parsedEndKm ?? normalizeExistingKm(dayTracking.km_stand_end)
       })
       .eq('id', dayTracking.id)
       .select(FB_DAY_TRACKING_SELECT)
@@ -5803,7 +5814,9 @@ router.get('/day-tracking/:glId/:date/summary', requireSelfOrAdmin(req => req.pa
       date
     } : null);
 
+    const kmRequired = !await isHomeofficeOnlyDay(freshClient, glId, date);
     const summary = {
+      kmRequired,
       dayTracking,
       marketVisits,
       lastEntry,
