@@ -8,6 +8,8 @@ export async function createHomeofficeDayFixture() {
   await h.db.exec(`
     ALTER TABLE fb_day_tracking ALTER COLUMN created_at SET DEFAULT now();
     ALTER TABLE fb_day_tracking ALTER COLUMN updated_at SET DEFAULT now();
+    CREATE FUNCTION day_fixture_touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at=clock_timestamp(); RETURN NEW; END $$;
+    CREATE TRIGGER day_fixture_touch BEFORE UPDATE ON fb_day_tracking FOR EACH ROW EXECUTE FUNCTION day_fixture_touch();
     CREATE UNIQUE INDEX day_owner_date ON fb_day_tracking(gebietsleiter_id,tracking_date);
     ALTER TABLE fb_zusatz_zeiterfassung ALTER COLUMN created_at SET DEFAULT now();
     ALTER TABLE fb_zusatz_zeiterfassung ALTER COLUMN updated_at SET DEFAULT now();

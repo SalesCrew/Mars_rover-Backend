@@ -1,6 +1,7 @@
 import { hasAdminReadAccess, requireAdminRead, AuthRequest, getAuthenticatedGlId, requireAdmin, requireOwnedRowOrAdmin, requireSelfOrAdmin } from '../middleware/auth';
 import express, { Router, Request, Response } from 'express';
-import { isHomeofficeOnlyDay } from '../utils/homeofficeDay';
+import { dayRequiresKm, isVehicleUsage } from '../utils/dayVehicle';
+import dayVehicleRouter from './dayVehicle';
 import ExcelJS from 'exceljs';
 import { createFreshClient } from '../config/supabase';
 import { sendCodedError, sendInternalError } from '../utils/httpErrors';
@@ -17,6 +18,7 @@ import {
 } from '../utils/fragebogenDistribution';
 
 const router: Router = express.Router();
+router.use(dayVehicleRouter);
 const sanitizeLoggedPath = (value: string): string =>
   value
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi, ':uuid')
@@ -171,7 +173,7 @@ const FB_MODULE_SELECT = 'id, name, description, archived, is_deleted, deleted_a
 const FB_MODULE_RULE_SELECT = 'id, module_id, trigger_local_id, trigger_answer, operator, trigger_answer_max, action, target_local_ids, created_at, updated_at';
 const FB_FRAGEBOGEN_SELECT = 'id, name, description, start_date, end_date, status, archived, is_deleted, deleted_at, created_by, created_at, updated_at';
 const FB_RESPONSE_SELECT = 'id, fragebogen_id, gebietsleiter_id, market_id, zeiterfassung_submission_id, status, started_at, completed_at';
-const FB_DAY_TRACKING_SELECT = 'id, gebietsleiter_id, tracking_date, day_start_time, day_end_time, skipped_first_fahrzeit, km_stand_start, km_stand_start_deferred, km_stand_end, total_fahrzeit, total_besuchszeit, total_unterbrechung, total_arbeitszeit, markets_visited, status, created_at, updated_at';
+const FB_DAY_TRACKING_SELECT = 'id, gebietsleiter_id, tracking_date, day_start_time, day_end_time, skipped_first_fahrzeit, km_stand_start, km_stand_start_deferred, km_stand_end, vehicle_usage, vehicle_usage_version, vehicle_start_time, vehicle_usage_confirmed_at, vehicle_usage_confirmed_by, total_fahrzeit, total_besuchszeit, total_unterbrechung, total_arbeitszeit, markets_visited, status, created_at, updated_at';
 const FB_ZEITERFASSUNG_SELECT = 'id, gebietsleiter_id, market_id, market_start_time, market_end_time, besuchszeit_von, besuchszeit_bis, besuchszeit_diff, fahrzeit_von, fahrzeit_bis, fahrzeit_diff, calculated_fahrzeit, visit_order, kommentar, created_at';
 const FB_ZUSATZ_ZEITERFASSUNG_SELECT = 'id, gebietsleiter_id, market_id, entry_date, reason, reason_label, zeit_von, zeit_bis, zeit_diff, kommentar, schulung_ort, is_work_time_deduction, created_at, updated_at';
 const WELLEN_SUBMISSION_FRAGEBOGEN_SELECT = 'id, welle_id, gebietsleiter_id, market_id, item_type, item_id, quantity, value_per_unit, photo_url, created_at, wellen:welle_id ( goal_type )';
@@ -4569,11 +4571,11 @@ router.get('/zeiterfassung/gl/:glId/date/:date', requireSelfOrAdmin(req => req.p
         if (!entry.calculated_fahrzeit && !entry.fahrzeit_diff) {
           const visitStartTime = entry.market_start_time || entry.besuchszeit_von;
           
-          if (i === 0 && !dayTracking.skipped_first_fahrzeit && visitStartTime) {
+          if (dayTracking.vehicle_usage !== 'without_car' && i === 0 && !dayTracking.skipped_first_fahrzeit && visitStartTime && (!dayTracking.vehicle_start_time || visitStartTime.slice(0,5) >= dayTracking.vehicle_start_time.slice(0,5))) {
             // First visit: Fahrzeit from day start to visit start
-            const { interval } = calculateTimeDiff(dayTracking.day_start_time, visitStartTime);
+            const { interval } = calculateTimeDiff(dayTracking.vehicle_start_time || dayTracking.day_start_time, visitStartTime);
             entry.calculated_fahrzeit = interval;
-          } else if (i > 0 && visitStartTime) {
+          } else if (dayTracking.vehicle_usage !== 'without_car' && i > 0 && visitStartTime && (!dayTracking.vehicle_start_time || visitStartTime.slice(0,5) >= dayTracking.vehicle_start_time.slice(0,5))) {
             // Subsequent visits: Fahrzeit from previous end to current start
             const prevEntry = zeitEntries[i - 1];
             const prevEndTime = prevEntry.market_end_time || prevEntry.besuchszeit_bis;
@@ -5108,7 +5110,7 @@ router.get('/day-tracking-all', requireAdminRead, async (req: Request, res: Resp
     const freshClient = createFreshClient();
     const { data, error } = await freshClient
       .from('fb_day_tracking')
-      .select('gebietsleiter_id, tracking_date, day_start_time, day_end_time, skipped_first_fahrzeit, km_stand_start, km_stand_end')
+      .select('gebietsleiter_id, tracking_date, day_start_time, day_end_time, skipped_first_fahrzeit, km_stand_start, km_stand_end, vehicle_usage, vehicle_start_time')
       .order('tracking_date', { ascending: false });
 
     if (error) throw error;
@@ -5123,7 +5125,8 @@ router.get('/day-tracking-all', requireAdminRead, async (req: Request, res: Resp
 router.post('/day-tracking/start', requireSelfOrAdmin(req => req.body.gebietsleiter_id), async (req: AuthRequest, res: Response) => {
   try {
     const freshClient = createFreshClient();
-    const { gebietsleiter_id, skip_fahrzeit, start_time, km_stand_start } = req.body;
+    const { gebietsleiter_id, skip_fahrzeit, start_time, km_stand_start, vehicle_usage = 'undecided' } = req.body;
+    if (!isVehicleUsage(vehicle_usage)) return res.status(400).json({ error: 'Autonutzung ist ungültig.' });
     const effectiveGlId = req.user?.role === 'admin' ? gebietsleiter_id : getAuthenticatedGlId(req.user);
     
     if (!effectiveGlId) {
@@ -5159,7 +5162,7 @@ router.post('/day-tracking/start', requireSelfOrAdmin(req => req.body.gebietslei
       .eq('tracking_date', today)
       .single();
     
-    if (existing && existing.status === 'active') {
+    if (existing) {
       return res.status(400).json({ error: 'Day tracking already started for today' });
     }
     
@@ -5170,7 +5173,11 @@ router.post('/day-tracking/start', requireSelfOrAdmin(req => req.body.gebietslei
       skipped_first_fahrzeit: skip_fahrzeit || false,
       status: 'active',
       markets_visited: 0,
-      km_stand_start_deferred: !hasStartKm
+      vehicle_usage,
+      vehicle_start_time: vehicle_usage === 'with_car' ? dayStartTime : null,
+      vehicle_usage_confirmed_at: vehicle_usage === 'undecided' ? null : new Date().toISOString(),
+      vehicle_usage_confirmed_by: vehicle_usage === 'undecided' ? null : req.user!.id,
+      km_stand_start_deferred: vehicle_usage !== 'without_car' && !hasStartKm
     };
     if (parsedStartKm !== null) {
       upsertData.km_stand_start = parsedStartKm;
@@ -5180,9 +5187,7 @@ router.post('/day-tracking/start', requireSelfOrAdmin(req => req.body.gebietslei
     // Create or update day tracking record
     const { data, error } = await freshClient
       .from('fb_day_tracking')
-      .upsert(upsertData, {
-        onConflict: 'gebietsleiter_id,tracking_date'
-      })
+      .insert(upsertData)
       .select(FB_DAY_TRACKING_SELECT)
       .single();
     
@@ -5241,7 +5246,7 @@ router.patch('/day-tracking/update-times', requireSelfOrAdmin(req => req.body.ge
     const nextStartKm = hasStartKm ? parsedStartKm : normalizeExistingKm(existing.km_stand_start);
     const nextEndKm = hasEndKm ? parsedEndKm : normalizeExistingKm(existing.km_stand_end);
 
-    const kmRequired = !await isHomeofficeOnlyDay(freshClient, effectiveGlId, date);
+    const kmRequired = await dayRequiresKm(freshClient, effectiveGlId, date, existing);
     if (kmRequired && day_start_time !== undefined && nextStartKm === null) {
       return res.status(400).json({
         error: 'Bitte gib den KM-Stand zur Startzeit ein.',
@@ -5469,7 +5474,7 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
       return res.status(400).json({ error: 'day_start_time is missing', code: 'DAY_START_TIME_REQUIRED' });
     }
 
-    const kmRequired = !await isHomeofficeOnlyDay(freshClient, effectiveGlId, targetDate);
+    const kmRequired = await dayRequiresKm(freshClient, effectiveGlId, targetDate, dayTracking);
     if (kmRequired && parsedEndKm === null) {
       return res.status(400).json({
         error: 'Bitte gib den KM-Stand bei Tagesende ein.', code: 'KM_END_REQUIRED'
@@ -5533,9 +5538,9 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
       const visitEndTime = visit.market_end_time || visit.besuchszeit_bis;
       
       // Calculate Fahrzeit
-      if (i === 0 && !dayTracking.skipped_first_fahrzeit && visitStartTime) {
+      if (dayTracking.vehicle_usage !== 'without_car' && i === 0 && !dayTracking.skipped_first_fahrzeit && visitStartTime && (!dayTracking.vehicle_start_time || visitStartTime.slice(0,5) >= dayTracking.vehicle_start_time.slice(0,5))) {
         // First visit: Fahrzeit from day start to market start
-        const { minutes } = calculateTimeDiff(dayTracking.day_start_time, visitStartTime);
+        const { minutes } = calculateTimeDiff(dayTracking.vehicle_start_time || dayTracking.day_start_time, visitStartTime);
         totalFahrzeitMinutes += minutes;
         
         // Update the visit with calculated fahrzeit
@@ -5543,11 +5548,11 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
           .from('fb_zeiterfassung_submissions')
           .update({ calculated_fahrzeit: `${Math.floor(minutes / 60)}:${(minutes % 60).toString().padStart(2, '0')}:00` })
           .eq('id', visit.id);
-      } else if (i > 0 && visitStartTime) {
+      } else if (dayTracking.vehicle_usage !== 'without_car' && i > 0 && visitStartTime && (!dayTracking.vehicle_start_time || visitStartTime.slice(0,5) >= dayTracking.vehicle_start_time.slice(0,5))) {
         // Subsequent visits: Fahrzeit from previous end to current start
         const prevVisitEndTime = visits![i - 1].market_end_time || visits![i - 1].besuchszeit_bis;
         if (prevVisitEndTime) {
-          const { minutes } = calculateTimeDiff(prevVisitEndTime, visitStartTime);
+          const { minutes } = calculateTimeDiff(dayTracking.vehicle_start_time && prevVisitEndTime.slice(0,5) < dayTracking.vehicle_start_time.slice(0,5) ? dayTracking.vehicle_start_time : prevVisitEndTime, visitStartTime);
           totalFahrzeitMinutes += minutes;
           
           await freshClient
@@ -5580,11 +5585,11 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
     const effectiveEndTime = lastIsHomeoffice ? lastAction!.endTime : end_time;
 
     // Calculate Heimfahrt (last visit end to day end) — skipped when last action is homeoffice
-    if (!lastIsHomeoffice && visits && visits.length > 0) {
+    if (dayTracking.vehicle_usage !== 'without_car' && !lastIsHomeoffice && visits && visits.length > 0) {
       const lastVisit = visits[visits.length - 1];
       const lastVisitEndTime = lastVisit.market_end_time || lastVisit.besuchszeit_bis;
-      if (lastVisitEndTime) {
-        const { minutes } = calculateTimeDiff(lastVisitEndTime, end_time);
+      if (lastVisitEndTime && (!dayTracking.vehicle_start_time || end_time.slice(0,5) >= dayTracking.vehicle_start_time.slice(0,5))) {
+        const { minutes } = calculateTimeDiff(dayTracking.vehicle_start_time && lastVisitEndTime.slice(0,5) < dayTracking.vehicle_start_time.slice(0,5) ? dayTracking.vehicle_start_time : lastVisitEndTime, end_time);
         totalFahrzeitMinutes += minutes;
       }
     }
@@ -5625,8 +5630,12 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
         km_stand_end: parsedEndKm ?? normalizeExistingKm(dayTracking.km_stand_end)
       })
       .eq('id', dayTracking.id)
+      .eq('updated_at', dayTracking.updated_at)
+      .eq('vehicle_usage_version', dayTracking.vehicle_usage_version)
+      .eq('status', 'active')
       .select(FB_DAY_TRACKING_SELECT)
-      .single();
+      .maybeSingle();
+    if (!data && !error) return res.status(409).json({ error: 'Der Tag wurde inzwischen geändert. Bitte neu laden.' });
     
     if (error) throw error;
     
@@ -5733,13 +5742,15 @@ router.get('/day-tracking/:glId/:date/summary', requireSelfOrAdmin(req => req.pa
     const { glId, date } = req.params;
     
     // Get day tracking record
-    const { data: dayTracking } = await freshClient
+    const { data: dayTracking, error: dayTrackingError } = await freshClient
       .from('fb_day_tracking')
       .select(FB_DAY_TRACKING_SELECT)
       .eq('gebietsleiter_id', glId)
       .eq('tracking_date', date)
       .single();
     
+    if (dayTrackingError && dayTrackingError.code !== 'PGRST116') throw dayTrackingError;
+
     // Get market visits
     const { data: visits } = await freshClient
       .from('fb_zeiterfassung_submissions')
@@ -5814,7 +5825,7 @@ router.get('/day-tracking/:glId/:date/summary', requireSelfOrAdmin(req => req.pa
       date
     } : null);
 
-    const kmRequired = !await isHomeofficeOnlyDay(freshClient, glId, date);
+    const kmRequired = await dayRequiresKm(freshClient, glId, date, dayTracking);
     const summary = {
       kmRequired,
       dayTracking,
@@ -5849,7 +5860,7 @@ router.post('/day-tracking/market-start', requireSelfOrAdmin(req => req.body.geb
     const marketStartTime = start_time || getCurrentTimeString();
     
     // Get day tracking to check if day is started
-    const { data: dayTracking } = await freshClient
+    const { data: dayTracking, error: dayTrackingError } = await freshClient
       .from('fb_day_tracking')
       .select(FB_DAY_TRACKING_SELECT)
       .eq('gebietsleiter_id', effectiveGlId)

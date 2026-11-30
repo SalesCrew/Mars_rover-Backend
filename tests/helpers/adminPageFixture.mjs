@@ -134,7 +134,7 @@ export async function seedAdminPages(db, id) {
   );
   await add(
     'fb_day_tracking',
-    'gebietsleiter_id uuid;tracking_date date;day_start_time text;day_end_time text;skipped_first_fahrzeit bool;km_stand_start int;km_stand_start_deferred bool;km_stand_end int;total_fahrzeit text;total_besuchszeit text;total_unterbrechung text;total_arbeitszeit text;markets_visited int;status text;created_at timestamptz;updated_at timestamptz'
+    "vehicle_usage text NOT NULL DEFAULT 'undecided';vehicle_usage_version int NOT NULL DEFAULT 0;vehicle_start_time text;vehicle_usage_confirmed_at timestamptz;vehicle_usage_confirmed_by uuid;gebietsleiter_id uuid;tracking_date date;day_start_time text;day_end_time text;skipped_first_fahrzeit bool;km_stand_start int;km_stand_start_deferred bool;km_stand_end int;total_fahrzeit text;total_besuchszeit text;total_unterbrechung text;total_arbeitszeit text;markets_visited int;status text;created_at timestamptz;updated_at timestamptz"
   );
   await db.exec(
     `CREATE VIEW fb_questions_usage AS SELECT * FROM fb_questions;CREATE VIEW fb_questions_with_usage AS SELECT * FROM fb_questions;CREATE VIEW fb_modules_overview AS SELECT * FROM fb_modules;CREATE VIEW fb_fragebogen_overview AS SELECT * FROM fb_fragebogen;`
