@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { AuthRequest, getAuthenticatedGlId, requireSelfOrAdmin } from '../middleware/auth';
 import { createFreshClient } from '../config/supabase';
 import { sendInternalError } from '../utils/httpErrors';
-import { dayTimeMinutes, isVehicleUsage, validDayDate } from '../utils/dayVehicle';
+import { dayTimeMinutes, isVehicleUsage, normalizeDayRepairTime, validDayDate } from '../utils/dayVehicle';
 
 const router = Router();
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -42,10 +42,15 @@ router.patch('/day-tracking/vehicle-use', requireSelfOrAdmin(req => req.body.geb
 router.post('/day-tracking/repair', requireSelfOrAdmin(req => req.body.gebietsleiter_id), async (req: AuthRequest, res) => {
   try {
     const glId = owner(req);
-    const { date, day_start_time, day_end_time, vehicle_usage, km_stand_start, km_stand_end } = req.body;
+    const { date, vehicle_usage, km_stand_start, km_stand_end } = req.body;
+    const day_start_time = normalizeDayRepairTime(req.body.day_start_time);
+    const day_end_time = normalizeDayRepairTime(req.body.day_end_time);
     const start = dayTimeMinutes(day_start_time), end = dayTimeMinutes(day_end_time);
-    if (!glId || !validDayDate(date) || date > today() || !['with_car','without_car'].includes(vehicle_usage)
-      || start === null || end === null || end <= start) return res.status(400).json({ error: 'Bitte Datum, gültige Start-/Endzeit und Autonutzung bestätigen.' });
+    if (!glId || !validDayDate(date) || date > today() || !['with_car','without_car'].includes(vehicle_usage)) {
+      return res.status(400).json({ error: 'Bitte Datum und Autonutzung bestätigen.' });
+    }
+    if (start === null || end === null) return res.status(400).json({ error: 'Bitte gültige Arbeitszeiten eingeben, z. B. 09:15 oder 0915.', code: 'INVALID_DAY_TIMES' });
+    if (end <= start) return res.status(400).json({ error: 'Das Arbeitsende muss nach dem Arbeitsbeginn liegen.', code: 'INVALID_DAY_TIME_ORDER' });
     const km = (v: unknown) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null;
     const kmStart = km(km_stand_start), kmEnd = km(km_stand_end);
     if (vehicle_usage === 'with_car' && (kmStart === null || kmEnd === null || kmEnd < kmStart)) return res.status(400).json({ error: 'Gültige Start- und End-KM sind erforderlich.' });

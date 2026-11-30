@@ -24,3 +24,12 @@ export function dayTimeMinutes(time: unknown): number | null {
   const [h, m] = time.split(':').map(Number);
   return h * 60 + m;
 }
+
+// Numeric mobile keyboards cannot enter a colon. Normalize compact HHMM before
+// validating or persisting a repair, including requests from older app bundles.
+export function normalizeDayRepairTime(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const input = value.trim();
+  const time = /^\d{4}$/.test(input) ? `${input.slice(0, 2)}:${input.slice(2)}` : input;
+  return dayTimeMinutes(time) === null ? null : time;
+}

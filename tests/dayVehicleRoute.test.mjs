@@ -92,3 +92,22 @@ test('late car use does not turn the no-car morning into driving; previous-day n
  await h.reset();await h.db.query(`INSERT INTO fb_day_tracking(gebietsleiter_id,tracking_date,day_start_time,status,vehicle_usage) VALUES($1,'2026-11-25','08:00','active','without_car')`,[glId]);
  assert.equal((await end({tracking_date:'2026-11-25',force_close:true})).data.status,'force_closed');
 });
+
+test('repair accepts compact mobile times, persists canonical times, and preserves readings and source entries',async()=>{
+ await h.reset();const d='2026-11-24';
+ await h.db.query(`INSERT INTO fb_zusatz_zeiterfassung(gebietsleiter_id,entry_date,reason,zeit_von,zeit_bis,is_work_time_deduction) VALUES($1,$2,'dienstreise','09:15','16:45',false)`,[glId,d]);
+ const sources=(await h.db.query('SELECT * FROM fb_zusatz_zeiterfassung')).rows;
+ const result=await req('repair',{gebietsleiter_id:glId,date:d,day_start_time:'0915',day_end_time:'1645',vehicle_usage:'with_car',km_stand_start:'1234',km_stand_end:'1248'});
+ assert.equal(result.status,201);assert.equal(result.data.day_start_time,'09:15');assert.equal(result.data.day_end_time,'16:45');
+ assert.equal(result.data.total_arbeitszeit,'7:30:00');assert.equal(result.data.km_stand_start,1234);assert.equal(result.data.km_stand_end,1248);
+ assert.deepEqual((await h.db.query('SELECT * FROM fb_zusatz_zeiterfassung')).rows,sources);
+});
+
+test('compact repair times retain strict range, completeness and ordering checks without partial writes',async()=>{
+ await h.reset();
+ for(const [a,b,code] of [['0960','1645','INVALID_DAY_TIMES'],['0915','2460','INVALID_DAY_TIMES'],['091','1645','INVALID_DAY_TIMES'],['09150','1645','INVALID_DAY_TIMES'],['0915','0915','INVALID_DAY_TIME_ORDER'],['1645','0915','INVALID_DAY_TIME_ORDER']]){
+  const result=await req('repair',{gebietsleiter_id:glId,date:'2026-11-24',day_start_time:a,day_end_time:b,vehicle_usage:'without_car'});
+  assert.equal(result.status,400);assert.equal(result.data.code,code);
+ }
+ assert.equal((await h.db.query('SELECT count(*)::int n FROM fb_day_tracking')).rows[0].n,0);
+});
