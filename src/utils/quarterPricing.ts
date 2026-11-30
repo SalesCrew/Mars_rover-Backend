@@ -19,7 +19,16 @@ export async function loadQuarterCatalog(client: any, year: number, quarter: num
   return rows;
 }
 
-// Resolve selection from authoritative catalog, ignoring caller name/price/VE.
+const waveItemLabel = (value: unknown, fallback: string): string => {
+  const label = value === undefined ? fallback : value;
+  if (typeof label !== 'string' || !label.trim() || [...label.trim()].length > 255 || label.includes('\0')) {
+    throw new CatalogError('Bitte eine Artikelbeschreibung mit 1 bis 255 Zeichen angeben. Datum und Zusatztext sind erlaubt.');
+  }
+  return label.trim();
+};
+
+// SKU, price and VE come from the catalog. A linked wave position's label can
+// contain a custom description/date; it never determines identity or pricing.
 // Old unlinked lines may be retained when editing; new text-only lines are refused.
 export async function prepareWaveCatalog(client: any, body: any, existingWaveId?: string) {
   const types = [['display', 'displays', 'wellen_displays'], ['kartonware', 'kartonwareItems', 'wellen_kartonware'], ['einzelprodukt', 'einzelproduktItems', 'wellen_einzelprodukte']] as const;
@@ -36,8 +45,8 @@ export async function prepareWaveCatalog(client: any, body: any, existingWaveId?
     for (const item of body[field] || []) {
       const previous = existing.find(p => p.id === item.id || (!item.id && p.name === item.name));
       if (previous?.catalog_key && item.catalogKey === previous.catalog_key) {
-        Object.assign(item, { name: previous.name, artikelNr: previous.artikel_nr, itemValue: previous.item_value,
-          catalogVeSize: previous.catalog_ve_size, catalogOrderPrice: previous.catalog_order_price });
+        Object.assign(item, { name: waveItemLabel(item.name, previous.name), artikelNr: previous.artikel_nr, itemValue: previous.item_value,
+          ve: previous.ve, catalogVeSize: previous.catalog_ve_size, catalogOrderPrice: previous.catalog_order_price });
         continue;
       }
       if (previous && item.catalogKey && item.catalogKey !== previous.catalog_key) {
@@ -65,7 +74,7 @@ export async function prepareWaveCatalog(client: any, body: any, existingWaveId?
       const product = byKey.get(item.catalogKey);
       if (!product || product.item_type !== type) throw new CatalogError(`Für den ausgewählten Artikel fehlt ein freigegebener Preis in Q${quarter} ${year}.`);
       Object.assign(item, {
-        name: product.name, artikelNr: product.artikel_nr, catalogKey: product.catalog_key,
+        name: waveItemLabel(item.name, product.name), artikelNr: product.artikel_nr, catalogKey: product.catalog_key,
         catalogVeSize: product.units_per_ve, catalogOrderPrice: Number(product.price_per_order),
         ve: product.units_per_ve,
         itemValue: Number(product.price_per_order) / (type === 'einzelprodukt' ? product.units_per_ve : 1),
@@ -73,7 +82,6 @@ export async function prepareWaveCatalog(client: any, body: any, existingWaveId?
       if (previous) {
         // Changing a definition must never silently assign today's price to its history.
         item.itemValue = previous.item_value;
-        if (!previous.catalog_key && previous.artikel_nr?.trim() === product.artikel_nr) item.name = previous.name;
       }
     }
   }
