@@ -78,7 +78,7 @@ test('historical and forced closure use that date; legacy Homeoffice without tra
   await h.reset();await h.addHomeoffice('2026-11-17');
   const legacy=await summary('2026-11-17');assert.equal(legacy.data.dayTracking,null);assert.equal(legacy.data.kmRequired,false);
   assert.equal((await h.db.query('SELECT count(*)::int n FROM fb_day_tracking')).rows[0].n,0);
-  await h.db.query(`INSERT INTO fb_day_tracking(gebietsleiter_id,tracking_date,day_start_time,status) VALUES($1,'2026-11-17','07:00','active')`,[glId]);
+  await h.db.query(`INSERT INTO fb_day_tracking(gebietsleiter_id,tracking_date,day_start_time,status,km_stand_start_deferred) VALUES($1,'2026-11-17','07:00','active',true)`,[glId]);
   const closed=await end({tracking_date:'2026-11-17',force_close:true});assert.equal(closed.status,200);assert.equal(closed.data.status,'force_closed');
   assert.equal((await req('/fragebogen/day-tracking/pending-closure/'+glId,null,'GET')).status,404);
   const fixed=await req('/fragebogen/day-tracking/update-times',{gebietsleiter_id:glId,date:'2026-11-17',day_start_time:'07:01',day_end_time:'15:20'},'PATCH');

@@ -5619,6 +5619,14 @@ router.post('/day-tracking/end', requireSelfOrAdmin(req => req.body.gebietsleite
       .from('fb_day_tracking')
       .update({
         day_end_time: end_time,
+        // Older clients may close an undecided Homeoffice-only day. Persist the
+        // server-verified exemption during that explicit close, so DB guards agree.
+        ...(!kmRequired && dayTracking.vehicle_usage === 'undecided' ? {
+          vehicle_usage: 'without_car',
+          vehicle_usage_version: dayTracking.vehicle_usage_version + 1,
+          vehicle_usage_confirmed_at: new Date().toISOString(),
+          vehicle_usage_confirmed_by: req.user!.id
+        } : {}),
         total_fahrzeit: formatInterval(totalFahrzeitMinutes),
         total_besuchszeit: formatInterval(totalBesuchszeitMinutes),
         total_unterbrechung: formatInterval(totalUnterbrechungMinutes),

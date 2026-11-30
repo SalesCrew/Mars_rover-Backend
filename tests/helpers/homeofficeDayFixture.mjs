@@ -1,4 +1,5 @@
 import express from 'express';
+import { readFile } from 'node:fs/promises';
 import cors from 'cors';
 import { createCustomerAccessHarness, glId, testGlId, id } from './customerAccessHarness.mjs';
 export { glId, testGlId, id };
@@ -7,6 +8,9 @@ export async function createHomeofficeDayFixture() {
   const h = await createCustomerAccessHarness({ actualAdminPages: true });
   await h.db.exec(`
     ALTER TABLE fb_day_tracking ALTER COLUMN created_at SET DEFAULT now();
+    ALTER TABLE fb_day_tracking ALTER COLUMN km_stand_start_deferred SET DEFAULT false;
+    UPDATE fb_day_tracking SET km_stand_start_deferred=false WHERE km_stand_start_deferred IS NULL;
+    ALTER TABLE fb_day_tracking ALTER COLUMN km_stand_start_deferred SET NOT NULL;
     ALTER TABLE fb_day_tracking ALTER COLUMN updated_at SET DEFAULT now();
     CREATE FUNCTION day_fixture_touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at=clock_timestamp(); RETURN NEW; END $$;
     CREATE TRIGGER day_fixture_touch BEFORE UPDATE ON fb_day_tracking FOR EACH ROW EXECUTE FUNCTION day_fixture_touch();
@@ -21,6 +25,8 @@ export async function createHomeofficeDayFixture() {
   await h.db.query('INSERT INTO auth.users VALUES($1)',[testGlId]);
   await h.db.query("INSERT INTO users(id,role,gebietsleiter_id) VALUES($1,'gl',$2)",[testGlId,testGlId]);
   h.accounts.set(testGlId,{...h.accounts.get(glId),id:testGlId,email:'other-gl@example.test'});
+  await h.db.exec(await readFile(new URL('../fixtures/dayKmGuardsBeforeVehicle.sql', import.meta.url), 'utf8'));
+  await h.db.exec(await readFile(new URL('../../supabase/migrations/20261130100721_day_vehicle_km_constraints.sql', import.meta.url), 'utf8'));
   const guardedFetch = globalThis.fetch;
   const writable = new Set(['fb_day_tracking','fb_zusatz_zeiterfassung','fb_zeiterfassung_submissions','zeiterfassung_wochen_checks']);
   const identifier = value => {
