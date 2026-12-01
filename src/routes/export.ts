@@ -5,6 +5,7 @@ import { createFreshClient } from '../config/supabase';
 import { EXPORT_DATASETS, getColumnDef } from '../config/exportColumns';
 import { transformDataset, transformSingleWaveExport } from '../utils/exportTransformers';
 import { sendInternalError } from '../utils/httpErrors';
+import { exportWorksheetName } from '../utils/exportWorksheetName';
 
 const router = express.Router();
 
@@ -40,6 +41,8 @@ router.post('/custom', async (req: Request, res: Response) => {
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'Mars Rover Admin';
     workbook.created = new Date();
+    const sheetName = (name: string, reserved: string[] = []) => exportWorksheetName(name,
+      [...workbook.worksheets.map(sheet => sheet.name), ...reserved]);
 
     // Handle single wave matrix export
     if (options?.singleWaveExport && options?.singleWaveId) {
@@ -87,7 +90,10 @@ router.post('/custom', async (req: Request, res: Response) => {
       const totalVeColumn = totalQuantityColumn + 1;
       const totalValueColumn = totalVeColumn + 1;
 
-      const sheet = workbook.addWorksheet(result.waveName, {
+      // Keep established detail/dataset tab names even when a wave uses the same name.
+      const reservedNames = ['Buchungsdetails', ...datasets.flatMap((id: string) =>
+        id !== 'wellen_submissions' && EXPORT_DATASETS[id] ? [EXPORT_DATASETS[id].label] : [])];
+      const sheet = workbook.addWorksheet(sheetName(result.waveName, reservedNames), {
         views: [{ state: 'frozen', xSplit: metadataColumnCount, ySplit: 3 }]
       });
 
@@ -284,7 +290,7 @@ router.post('/custom', async (req: Request, res: Response) => {
       const bookingRows = await transformDataset(freshClient, 'wellen_submissions', {
         columns: ['created_at','artikel_nr','item_name','market_name','order_quantity','order_unit','order_unit_price','total_value','price_quarter','price_status'], filters: { ...(filters || {}), welleIds: [options.singleWaveId] },
       });
-      const detailSheet = workbook.addWorksheet('Buchungsdetails');
+      const detailSheet = workbook.addWorksheet(sheetName('Buchungsdetails'));
       detailSheet.columns = [
         { header: 'Datum', key: 'created_at', width: 25 },
         { header: 'Artikelnummer', key: 'artikel_nr', width: 18 },
@@ -318,7 +324,7 @@ router.post('/custom', async (req: Request, res: Response) => {
 
         if (rows.length === 0) continue;
 
-        const otherSheet = workbook.addWorksheet(datasetDef.label, {
+        const otherSheet = workbook.addWorksheet(sheetName(datasetDef.label), {
           views: [{ state: 'frozen', ySplit: 1 }]
         });
 
@@ -395,7 +401,7 @@ router.post('/custom', async (req: Request, res: Response) => {
       console.log(`  ✅ Transformed ${rows.length} rows`);
 
       // Create worksheet
-      const sheet = workbook.addWorksheet(datasetDef.label, {
+      const sheet = workbook.addWorksheet(sheetName(datasetDef.label), {
         views: [{ state: 'frozen', ySplit: 1 }] // Freeze header row
       });
 
@@ -569,7 +575,7 @@ router.post('/custom', async (req: Request, res: Response) => {
         if (allProductDetails.length > 0) {
           console.log(`  📝 Creating Product Details sheet with ${allProductDetails.length} products`);
           
-          const detailSheet = workbook.addWorksheet('Produkt Details', {
+          const detailSheet = workbook.addWorksheet(sheetName('Produkt Details'), {
             views: [{ state: 'frozen', ySplit: 1 }]
           });
 
