@@ -2,6 +2,7 @@ import { hasAdminReadAccess, requireAdminRead, AuthRequest, getAuthenticatedGlId
 import express, { Router, Request, Response } from 'express';
 import { dayRequiresKm, isVehicleUsage } from '../utils/dayVehicle';
 import dayVehicleRouter from './dayVehicle';
+import deferredQuestionnairesRouter from './deferredQuestionnaires';
 import ExcelJS from 'exceljs';
 import { createFreshClient } from '../config/supabase';
 import { sendCodedError, sendInternalError } from '../utils/httpErrors';
@@ -19,6 +20,7 @@ import {
 
 const router: Router = express.Router();
 router.use(dayVehicleRouter);
+router.use(deferredQuestionnairesRouter);
 const sanitizeLoggedPath = (value: string): string =>
   value
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi, ':uuid')
