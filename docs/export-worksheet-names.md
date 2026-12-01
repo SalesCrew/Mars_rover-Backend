@@ -27,4 +27,6 @@ Only tab labels change. The original wave name is still written verbatim in merg
 
 ## Delivery state
 
-Local implementation and verification only. No deployment, migration, production data query, production test or SPARK change. No further SIMPL status change or card comment is authorized by this handoff. A future release must target the verified Mars Rover production repositories, preserve the current shared branch state and receive explicit production authorization.
+The initial implementation was local-only. Kilian subsequently explicitly requested the production release and SIMPL completion on 2026-12-01. Release only this reviewed backend patch to SalesCrew/Mars_rover-Backend main, retaining the current b278701 production base; no frontend runtime change or migration is required. Verify Railway delivery and public service health before marking the card Fertig. Keep the existing review marker, card content and project; do not add a comment. Deployment evidence belongs beside the companion frontend's synthetic verification outputs.
+
+No Rover production business-data query, production test, data backfill or SPARK change is needed or authorized for this release. The concrete production cause of Brigitta's original incident remains unconfirmed; the reproduced invalid-sheet-name failure and its regression cases are the verified repair scope.
