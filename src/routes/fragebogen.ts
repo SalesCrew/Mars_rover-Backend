@@ -170,6 +170,9 @@ const DISTRIBUTION_ANSWER_PAGE_SIZE = 1000;
 const DISTRIBUTION_LOOKUP_CHUNK_SIZE = 250;
 const FRAGEBOGEN_STATUS_PAGE_SIZE = 1000;
 const FRAGEBOGEN_STATUS_LOOKUP_CHUNK_SIZE = 250;
+// PostgREST echoes the whole query in Content-Location and Node rejects response
+// headers above 16 KB, so a GL's run IDs are read 100 at a time.
+const GL_HISTORY_RESPONSE_CHUNK_SIZE = 100;
 const FB_QUESTION_SELECT = 'id, type, question_text, instruction, is_template, options, likert_scale, matrix_config, numeric_constraints, slider_config, images, distributionsziel, qualitaetsziel, archived, is_deleted, deleted_at, created_by, created_at, updated_at';
 const FB_MODULE_SELECT = 'id, name, description, archived, is_deleted, deleted_at, created_by, created_at, updated_at';
 const FB_MODULE_RULE_SELECT = 'id, module_id, trigger_local_id, trigger_answer, operator, trigger_answer_max, action, target_local_ids, created_at, updated_at';
@@ -3301,24 +3304,30 @@ router.get('/responses/gl-history/:glId', requireSelfOrAdmin(req => req.params.g
 
     const freshClient = createFreshClient();
 
-    const { data: responses, error: responsesError } = await freshClient
-      .from('fb_responses')
-      .select(`
-        id,
-        fragebogen_id,
-        gebietsleiter_id,
-        market_id,
-        status,
-        started_at,
-        completed_at,
-        market:markets (id, name, chain, address, city),
-        fragebogen:fb_fragebogen (id, name, description, start_date, end_date, status)
-      `)
-      .eq('gebietsleiter_id', glId)
-      .order('started_at', { ascending: false });
-
-    if (responsesError) throw responsesError;
-    if (!responses || responses.length === 0) {
+    const responses: any[] = [];
+    for (let offset = 0; ; offset += FRAGEBOGEN_STATUS_PAGE_SIZE) {
+      const { data, error: responsesError } = await freshClient
+        .from('fb_responses')
+        .select(`
+          id,
+          fragebogen_id,
+          gebietsleiter_id,
+          market_id,
+          status,
+          started_at,
+          completed_at,
+          market:markets (id, name, chain, address, city),
+          fragebogen:fb_fragebogen (id, name, description, start_date, end_date, status)
+        `)
+        .eq('gebietsleiter_id', glId)
+        .order('started_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(offset, offset + FRAGEBOGEN_STATUS_PAGE_SIZE - 1);
+      if (responsesError) throw responsesError;
+      responses.push(...(data || []));
+      if (!data || data.length < FRAGEBOGEN_STATUS_PAGE_SIZE) break;
+    }
+    if (responses.length === 0) {
       return res.json([]);
     }
 
@@ -3377,27 +3386,40 @@ router.get('/responses/gl-history/:glId', requireSelfOrAdmin(req => req.params.g
     if (moduleQuestionsResult.error) throw moduleQuestionsResult.error;
     if (moduleRulesResult.error) throw moduleRulesResult.error;
 
-    const { data: answers, error: answersError } = await freshClient
-      .from('fb_response_answers')
-      .select(`
-        id,
-        response_id,
-        question_id,
-        module_id,
-        question_type,
-        answer_kind,
-        answer_text,
-        answer_numeric,
-        answer_boolean,
-        answer_json,
-        answer_file_url,
-        answered_at,
-        created_at,
-        updated_at
-      `)
-      .in('response_id', responseIds)
-      .order('answered_at', { ascending: true });
-    if (answersError) throw answersError;
+    // Every answer of every run, also past the 1000-row API cap. Each chunk holds
+    // whole runs, so the per-run answer order (answered_at) stays as before.
+    const answerChunks = await Promise.all(chunkIds(responseIds, GL_HISTORY_RESPONSE_CHUNK_SIZE).map(async (responseChunk) => {
+      const rows: any[] = [];
+      for (let offset = 0; ; offset += FRAGEBOGEN_STATUS_PAGE_SIZE) {
+        const { data, error: answersError } = await freshClient
+          .from('fb_response_answers')
+          .select(`
+            id,
+            response_id,
+            question_id,
+            module_id,
+            question_type,
+            answer_kind,
+            answer_text,
+            answer_numeric,
+            answer_boolean,
+            answer_json,
+            answer_file_url,
+            answered_at,
+            created_at,
+            updated_at
+          `)
+          .in('response_id', responseChunk)
+          .order('answered_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(offset, offset + FRAGEBOGEN_STATUS_PAGE_SIZE - 1);
+        if (answersError) throw answersError;
+        rows.push(...(data || []));
+        if (!data || data.length < FRAGEBOGEN_STATUS_PAGE_SIZE) break;
+      }
+      return rows;
+    }));
+    const answers = answerChunks.flat();
 
     const questionsByModuleId = new Map<string, any[]>();
     (moduleQuestionsResult.data || []).forEach((row: any) => {
