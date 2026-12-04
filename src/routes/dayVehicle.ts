@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { AuthRequest, getAuthenticatedGlId, requireSelfOrAdmin } from '../middleware/auth';
+import { AuthRequest, getAuthenticatedGlId, requireAdmin, requireSelfOrAdmin } from '../middleware/auth';
 import { createFreshClient } from '../config/supabase';
 import { sendInternalError } from '../utils/httpErrors';
 import { dayTimeMinutes, isVehicleUsage, normalizeDayRepairTime, validDayDate } from '../utils/dayVehicle';
@@ -86,6 +86,32 @@ router.post('/day-tracking/repair', requireSelfOrAdmin(req => req.body.gebietsle
     if (error?.code === '23505') return res.status(409).json({ error: 'Tagesdaten existieren bereits. Bitte neu laden.' });
     if (error) throw error;
     res.status(201).json(data);
+  } catch { sendInternalError(res); }
+});
+
+// Admin-only undo of a day that was ended by mistake. Only today's day, so a
+// GL can continue it; start, vehicle decision, start KM and all entries stay.
+// Everything the end step wrote is cleared and recomputed when the GL ends again.
+router.post('/day-tracking/reopen', requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const { gebietsleiter_id: glId, date, updated_at } = req.body;
+    if (typeof glId !== 'string' || !glId || !validDayDate(date) || typeof updated_at !== 'string' || !updated_at) {
+      return res.status(400).json({ error: 'GL, Datum und aktueller Stand sind erforderlich.' });
+    }
+    if (date !== today()) return res.status(400).json({ error: 'Nur der heutige Tag kann wieder geöffnet werden.', code: 'REOPEN_ONLY_TODAY' });
+    const client = createFreshClient();
+    const { data: day, error } = await client.from('fb_day_tracking').select('*').eq('gebietsleiter_id', glId).eq('tracking_date', date).maybeSingle();
+    if (error) throw error;
+    if (!day || !['completed', 'force_closed'].includes(day.status)) return res.status(409).json({ error: 'Dieser Tag ist nicht beendet.', code: 'DAY_NOT_ENDED' });
+    if (day.updated_at !== updated_at) return res.status(409).json({ error: 'Der Tag wurde inzwischen geändert. Bitte neu laden.', code: 'DAY_CHANGED' });
+    const { data, error: updateError } = await client.from('fb_day_tracking').update({
+      status: 'active', day_end_time: null, km_stand_end: null,
+      total_fahrzeit: null, total_besuchszeit: null, total_unterbrechung: null, total_arbeitszeit: null,
+      km_stand_start_deferred: day.vehicle_usage !== 'without_car' && day.km_stand_start == null,
+    }).eq('id', day.id).eq('updated_at', day.updated_at).eq('status', day.status).select('*').maybeSingle();
+    if (updateError) throw updateError;
+    if (!data) return res.status(409).json({ error: 'Der Tag wurde inzwischen geändert. Bitte neu laden.', code: 'DAY_CHANGED' });
+    res.json(data);
   } catch { sendInternalError(res); }
 });
 

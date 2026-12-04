@@ -5112,7 +5112,7 @@ router.get('/day-tracking-all', requireAdminRead, async (req: Request, res: Resp
     const freshClient = createFreshClient();
     const { data, error } = await freshClient
       .from('fb_day_tracking')
-      .select('gebietsleiter_id, tracking_date, day_start_time, day_end_time, skipped_first_fahrzeit, km_stand_start, km_stand_end, vehicle_usage, vehicle_start_time')
+      .select('gebietsleiter_id, tracking_date, day_start_time, day_end_time, skipped_first_fahrzeit, km_stand_start, km_stand_end, vehicle_usage, vehicle_start_time, status, updated_at')
       .order('tracking_date', { ascending: false });
 
     if (error) throw error;
