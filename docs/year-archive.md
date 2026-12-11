@@ -1,6 +1,8 @@
 # Jahresabschluss (year archive), 2026-12-11
 
-Admins can close a year (1 January up to a chosen day of that year). The data of that period leaves the admin dashboard, the admin lists and the default exports. On every affected page the year stays reachable as one collapsed row ("Archiv 2026"). The row loads nothing until someone opens it, then shows a loading animation and the year in the usual view of that page.
+Admins can close a year (1 January up to a chosen day of that year). The data of that period leaves the admin dashboard, the admin lists and the default exports. On every affected page the year stays reachable as one collapsed row ("Archiv 2026"). The row loads nothing until someone opens it, then shows a loading animation and the year in the usual view of that page: the row only wraps the page's normal UI.
+
+The row sits where the year belongs in time. Entries newer than the closed period stay above it, older entries (for example last year's, which are not archived and still count in all figures) stay below it: Vorverkauf, Produktersatz and NaRa lists by entry date, Zeiterfassung between the days (date view), Vorbesteller between the past waves (by end date). On the dashboard the row follows the wave sections. In the Zeiterfassung GL view, which is sorted by name, the rows follow the list.
 
 **Nothing is deleted or changed.** Closing a year inserts one row into `public.data_archives`. Every business row stays exactly as it is. "Rückgängig" sets `restored_at` on that row, and everything appears in the normal lists again.
 
@@ -48,6 +50,10 @@ All tests use PGlite with the production table structure (`tests/fixtures/prod-s
 node --import tsx --test tests/yearArchiveRoute.test.mjs tests/dataArchiveScope.test.mjs
 node --import tsx ../frontend/tests/year-archive-browser.mjs            # Chromium
 node --import tsx ../frontend/tests/year-archive-browser.mjs --webkit   # WebKit
+node --import tsx --test ../frontend/tests/archiveTimeline.test.mjs     # placement of the year rows
+node --import tsx scripts/year-archive-preview.mjs                      # click through it yourself
 ```
+
+The preview serves http://127.0.0.1:5251 with the same isolated data (logins `admin@example.test` and `customer@example.test`, password in `tests/helpers/yearArchiveHarness.mjs`). Data resets on every start.
 
 The route tests check counts at the Vienna day boundaries, that closing and undoing leave every business table byte-identical (row hash per table), the role checks, stale previews, concurrent closes, the 1000-row paging of day tracking and the exports. The browser flow closes a year, opens the year row on every affected page (collapsed first, no request before opening, loading state, content), checks Diäten for a closed month, the export choice, the customer view and the undo.
