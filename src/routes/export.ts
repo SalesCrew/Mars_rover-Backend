@@ -5,13 +5,14 @@ import { createFreshClient } from '../config/supabase';
 import { EXPORT_DATASETS, getColumnDef } from '../config/exportColumns';
 import { transformDataset, transformSingleWaveExport } from '../utils/exportTransformers';
 import { sendInternalError } from '../utils/httpErrors';
+import { resolveArchiveScope, sendArchiveScopeError, waveRowFilter } from '../utils/dataArchive';
 import { exportWorksheetName } from '../utils/exportWorksheetName';
 
 const router = express.Router();
 
 // POST /export/custom
 // Generate custom Excel export based on selected datasets and columns
-router.post('/custom', async (req: Request, res: Response) => {
+router.post('/custom', async (req: AuthRequest, res: Response) => {
   try {
     const {
       datasets,
@@ -36,6 +37,14 @@ router.post('/custom', async (req: Request, res: Response) => {
 
     // Create fresh Supabase client
     const freshClient = createFreshClient();
+
+    // Jahresabschluss: without a date range the export leaves closed years
+    // out; filters.archiveId exports exactly one closed year instead.
+    const archiveScope = await resolveArchiveScope(req, freshClient, {
+      explicitRange: Boolean(filters?.dateRange?.start || filters?.dateRange?.end),
+      archiveId: filters?.archiveId ?? '',
+    });
+    const archive = { scope: archiveScope, waveVisible: await waveRowFilter(freshClient, archiveScope) };
 
     // Create new workbook
     const workbook = new ExcelJS.Workbook();
@@ -320,6 +329,7 @@ router.post('/custom', async (req: Request, res: Response) => {
         const rows = await transformDataset(freshClient, datasetId, {
           columns: datasetColumns,
           filters: filters || {},
+          archive,
         });
 
         if (rows.length === 0) continue;
@@ -390,7 +400,8 @@ router.post('/custom', async (req: Request, res: Response) => {
       const rows = await transformDataset(freshClient, datasetId, {
         columns: datasetColumns,
         filters: filters || {},
-        expandPaletteProducts: options?.expandPaletteProducts || false
+        expandPaletteProducts: options?.expandPaletteProducts || false,
+        archive,
       });
 
       if (rows.length === 0) {
@@ -710,6 +721,7 @@ router.post('/custom', async (req: Request, res: Response) => {
     res.end();
 
   } catch (error: any) {
+    if (sendArchiveScopeError(res, error)) return;
     console.error('❌ Error generating Excel export:');
     sendInternalError(res);
   }

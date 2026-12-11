@@ -2,6 +2,7 @@ import { hasAdminReadAccess, AuthRequest, getAuthenticatedGlId, requireAdmin } f
 import { Router, Request, Response } from 'express';
 import { createFreshClient } from '../config/supabase';
 import { sendInternalError } from '../utils/httpErrors';
+import { applyArchiveScope, resolveArchiveScope, sendArchiveScopeError } from '../utils/dataArchive';
 
 const router = Router();
 
@@ -80,6 +81,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     } else if (glId) {
       query = query.eq('gebietsleiter_id', glId as string);
     }
+    query = applyArchiveScope(query, await resolveArchiveScope(req, freshClient), 'created_at', 'timestamp');
 
     const { data, error } = await query;
 
@@ -120,6 +122,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
     res.json(submissions);
   } catch (error: any) {
+    if (sendArchiveScopeError(res, error)) return;
     console.error('Error fetching NARA-Incentive submissions:');
     sendInternalError(res);
   }

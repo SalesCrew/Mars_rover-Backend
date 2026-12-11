@@ -3,6 +3,7 @@
 
 import { SupabaseClient } from '@supabase/supabase-js';
 import { submissionPrice } from './quarterPricing';
+import { isVisibleInScope, type ArchiveScope } from './dataArchive';
 
 const EXPORT_WELLEN_SUBMISSION_SELECT = 'id, welle_id, gebietsleiter_id, market_id, item_type, item_id, quantity, value_per_unit, parent_palette_id, delivery_photo_url, artikel_nr, order_quantity, order_unit, order_unit_price, ve_size, price_year, price_quarter, price_source_id, created_at';
 const EXPORT_MARKET_SELECT = 'id, internal_id, name, chain, address, city, postal_code, gebietsleiter_name, gebietsleiter_email, gebietsleiter_id, frequency, current_visits, last_visit_date, is_active, phone, email, channel, banner, subgroup, created_at';
@@ -191,6 +192,8 @@ export interface TransformOptions {
     welleIds?: string[];
   };
   expandPaletteProducts?: boolean;
+  // Jahresabschluss: which rows belong to the export. Absent = all rows.
+  archive?: { scope: ArchiveScope; waveVisible: (welleId: unknown) => boolean };
 }
 
 interface SubmissionWithMeta extends ExportRow {
@@ -260,7 +263,8 @@ export async function transformWellenSubmissions(
       subHasMore = false;
     }
   }
-  const submissions = allSubs;
+  // Submissions follow their wave into a closed year.
+  const submissions = options.archive ? allSubs.filter(s => options.archive!.waveVisible(s.welle_id)) : allSubs;
   if (submissions.length === 0) return [];
 
   // Fetch related data
@@ -750,7 +754,9 @@ export async function transformVorverkaufEntries(
       entHasMore = false;
     }
   }
-  const entries = allEntries;
+  const entries = options.archive
+    ? allEntries.filter(e => isVisibleInScope(e.created_at, options.archive!.scope, 'timestamp'))
+    : allEntries;
   if (entries.length === 0) return [];
 
   // Fetch related data
@@ -987,11 +993,12 @@ export async function transformGebietsleiter(
   while (hasMore) {
     const { data } = await client
       .from('wellen_submissions')
-      .select('gebietsleiter_id, item_type, quantity, value_per_unit')
+      .select('id, welle_id, gebietsleiter_id, item_type, quantity, value_per_unit')
       .in('gebietsleiter_id', glIds)
+      .order('id', { ascending: true })
       .range(from, from + pageSize - 1);
     if (data && data.length > 0) {
-      allSubmissions = [...allSubmissions, ...data];
+      allSubmissions = [...allSubmissions, ...data.filter(sub => !options.archive || options.archive.waveVisible(sub.welle_id))];
       from += pageSize;
       hasMore = data.length === pageSize;
     } else {

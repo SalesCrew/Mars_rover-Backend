@@ -61,6 +61,15 @@ allow(/^\/vorverkauf\/?$/, ['vorverkauf', 'produktersatz']);
 allow(/^\/vorverkauf\/stats\/summary$/, ['vorverkauf', 'produktersatz']);
 allow(/^\/vorverkauf\/[^/]+$/, ['vorverkauf', 'produktersatz']);
 allow(/^\/nara-incentive\/?$/, ['nara-incentive']);
+// Closed years (Jahresabschluss) render as collapsed rows on these pages.
+allow(/^\/data-archives\/?$/, [
+  'dashboard',
+  'vorbesteller',
+  'vorverkauf',
+  'produktersatz',
+  'nara-incentive',
+  'zeiterfassung',
+]);
 allow(/^\/fragebogen\/photos\/?$/, ['fotos', 'fragebogen']);
 allow(/^\/fragebogen\/photos\/export\.zip$/, ['fotos', 'fragebogen'], 'export');
 allow(

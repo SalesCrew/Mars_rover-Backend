@@ -1,0 +1,4753 @@
+{
+ "source": "read-only catalog query of the production public schema on 2026-12-11; structure only, no rows",
+ "tables": [
+  {
+   "table_name": "action_history",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "action_type",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "timestamp",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    },
+    {
+     "name": "market_id",
+     "type": "character varying(50)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "market_chain",
+     "type": "character varying(100)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_address",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_postal_code",
+     "type": "character varying(20)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "market_city",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "target_gl",
+     "type": "character varying(100)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "previous_gl",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "performed_by",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "notes",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "action_history_action_type_check",
+     "type": "c",
+     "def": "CHECK (((action_type)::text = ANY ((ARRAY['assign'::character varying, 'swap'::character varying, 'remove'::character varying])::text[])))"
+    },
+    {
+     "name": "action_history_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "bug_reports",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_name",
+     "type": "character varying(255)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "screenshot_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "page_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "user_agent",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "status",
+     "type": "character varying(20)",
+     "notnull": false,
+     "default": "'new'::character varying"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "bug_reports_status_check",
+     "type": "c",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['new'::character varying, 'reviewed'::character varying, 'fixed'::character varying, 'wont_fix'::character varying])::text[])))"
+    },
+    {
+     "name": "bug_reports_gebietsleiter_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES gebietsleiter(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "bug_reports_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "customer_access",
+   "columns": [
+    {
+     "name": "user_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "email",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "is_active",
+     "type": "boolean",
+     "notnull": true,
+     "default": "true"
+    },
+    {
+     "name": "permissions",
+     "type": "jsonb",
+     "notnull": true,
+     "default": "'{}'::jsonb"
+    },
+    {
+     "name": "version",
+     "type": "integer",
+     "notnull": true,
+     "default": "1"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "customer_access_permissions_check",
+     "type": "c",
+     "def": "CHECK ((jsonb_typeof(permissions) = 'object'::text))"
+    },
+    {
+     "name": "customer_access_user_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "customer_access_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (user_id)"
+    },
+    {
+     "name": "customer_access_email_key",
+     "type": "u",
+     "def": "UNIQUE (email)"
+    }
+   ]
+  },
+  {
+   "table_name": "customer_access_audit",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "actor_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "user_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "before_data",
+     "type": "jsonb",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "after_data",
+     "type": "jsonb",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "customer_access_audit_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_day_tracking",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "tracking_date",
+     "type": "date",
+     "notnull": true,
+     "default": "CURRENT_DATE"
+    },
+    {
+     "name": "day_start_time",
+     "type": "time without time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "day_end_time",
+     "type": "time without time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "skipped_first_fahrzeit",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "total_fahrzeit",
+     "type": "interval",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "total_besuchszeit",
+     "type": "interval",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "total_unterbrechung",
+     "type": "interval",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "total_arbeitszeit",
+     "type": "interval",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "markets_visited",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "status",
+     "type": "character varying(20)",
+     "notnull": false,
+     "default": "'active'::character varying"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "km_stand_start",
+     "type": "numeric(10,1)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "km_stand_end",
+     "type": "numeric(10,1)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "km_stand_start_deferred",
+     "type": "boolean",
+     "notnull": true,
+     "default": "false"
+    },
+    {
+     "name": "vehicle_usage",
+     "type": "text",
+     "notnull": true,
+     "default": "'undecided'::text"
+    },
+    {
+     "name": "vehicle_usage_version",
+     "type": "integer",
+     "notnull": true,
+     "default": "0"
+    },
+    {
+     "name": "vehicle_start_time",
+     "type": "time without time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "vehicle_usage_confirmed_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "vehicle_usage_confirmed_by",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_day_tracking_active_missing_start_km_marked",
+     "type": "c",
+     "def": "CHECK (((created_at < '2026-07-07 00:00:00+00'::timestamp with time zone) OR ((status)::text <> 'active'::text) OR (vehicle_usage = 'without_car'::text) OR (km_stand_start IS NOT NULL) OR (km_stand_start_deferred = true))) NOT VALID"
+    },
+    {
+     "name": "fb_day_tracking_completed_requires_km",
+     "type": "c",
+     "def": "CHECK (((created_at < '2026-07-07 00:00:00+00'::timestamp with time zone) OR ((status)::text <> ALL (ARRAY['completed'::text, 'force_closed'::text])) OR ((day_start_time IS NOT NULL) AND (day_end_time IS NOT NULL) AND ((vehicle_usage = 'without_car'::text) OR ((km_stand_start IS NOT NULL) AND (km_stand_end IS NOT NULL)))))) NOT VALID"
+    },
+    {
+     "name": "fb_day_tracking_km_values_valid",
+     "type": "c",
+     "def": "CHECK (((created_at < '2026-07-07 00:00:00+00'::timestamp with time zone) OR (((km_stand_start IS NULL) OR (km_stand_start >= (0)::numeric)) AND ((km_stand_end IS NULL) OR (km_stand_end >= (0)::numeric)) AND ((km_stand_start IS NULL) OR (km_stand_end IS NULL) OR (km_stand_end >= km_stand_start))))) NOT VALID"
+    },
+    {
+     "name": "fb_day_tracking_status_check",
+     "type": "c",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'completed'::character varying, 'force_closed'::character varying])::text[])))"
+    },
+    {
+     "name": "fb_day_tracking_vehicle_usage_check",
+     "type": "c",
+     "def": "CHECK ((vehicle_usage = ANY (ARRAY['undecided'::text, 'with_car'::text, 'without_car'::text])))"
+    },
+    {
+     "name": "fb_day_tracking_vehicle_usage_confirmed_by_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (vehicle_usage_confirmed_by) REFERENCES users(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "fb_day_tracking_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "fb_day_tracking_gebietsleiter_id_tracking_date_key",
+     "type": "u",
+     "def": "UNIQUE (gebietsleiter_id, tracking_date)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_fragebogen",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "start_date",
+     "type": "date",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "end_date",
+     "type": "date",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "status",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": "'scheduled'::character varying"
+    },
+    {
+     "name": "archived",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "created_by",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "zeiterfassung_active",
+     "type": "boolean",
+     "notnull": false,
+     "default": "true"
+    },
+    {
+     "name": "is_deleted",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "deleted_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_fragebogen_status_check",
+     "type": "c",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'scheduled'::character varying, 'inactive'::character varying])::text[])))"
+    },
+    {
+     "name": "valid_date_range",
+     "type": "c",
+     "def": "CHECK ((end_date >= start_date))"
+    },
+    {
+     "name": "fb_fragebogen_created_by_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (created_by) REFERENCES users(id)"
+    },
+    {
+     "name": "fb_fragebogen_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_fragebogen_markets",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "fragebogen_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "assigned_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_fragebogen_markets_fragebogen_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (fragebogen_id) REFERENCES fb_fragebogen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_fragebogen_markets_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_fragebogen_markets_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "unique_fragebogen_market",
+     "type": "u",
+     "def": "UNIQUE (fragebogen_id, market_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_fragebogen_modules",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "fragebogen_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "module_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "order_index",
+     "type": "integer",
+     "notnull": true,
+     "default": "0"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_fragebogen_modules_fragebogen_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (fragebogen_id) REFERENCES fb_fragebogen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_fragebogen_modules_module_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (module_id) REFERENCES fb_modules(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_fragebogen_modules_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "unique_fragebogen_module",
+     "type": "u",
+     "def": "UNIQUE (fragebogen_id, module_id)"
+    },
+    {
+     "name": "unique_fragebogen_order",
+     "type": "u",
+     "def": "UNIQUE (fragebogen_id, order_index)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_module_questions",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "module_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "question_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "order_index",
+     "type": "integer",
+     "notnull": true,
+     "default": "0"
+    },
+    {
+     "name": "required",
+     "type": "boolean",
+     "notnull": false,
+     "default": "true"
+    },
+    {
+     "name": "local_id",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_module_questions_module_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (module_id) REFERENCES fb_modules(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_module_questions_question_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (question_id) REFERENCES fb_questions(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_module_questions_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "unique_module_local_id",
+     "type": "u",
+     "def": "UNIQUE (module_id, local_id)"
+    },
+    {
+     "name": "unique_module_order",
+     "type": "u",
+     "def": "UNIQUE (module_id, order_index)"
+    },
+    {
+     "name": "unique_module_question",
+     "type": "u",
+     "def": "UNIQUE (module_id, question_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_module_rules",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "module_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "trigger_local_id",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "trigger_answer",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "operator",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": "'equals'::character varying"
+    },
+    {
+     "name": "trigger_answer_max",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "action",
+     "type": "character varying(10)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "target_local_ids",
+     "type": "text[]",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_module_rules_action_check",
+     "type": "c",
+     "def": "CHECK (((action)::text = ANY ((ARRAY['hide'::character varying, 'show'::character varying])::text[])))"
+    },
+    {
+     "name": "fb_module_rules_operator_check",
+     "type": "c",
+     "def": "CHECK (((operator)::text = ANY ((ARRAY['equals'::character varying, 'not_equals'::character varying, 'greater_than'::character varying, 'less_than'::character varying, 'between'::character varying, 'contains'::character varying])::text[])))"
+    },
+    {
+     "name": "valid_between_operator",
+     "type": "c",
+     "def": "CHECK (((((operator)::text = 'between'::text) AND (trigger_answer_max IS NOT NULL)) OR ((operator)::text <> 'between'::text)))"
+    },
+    {
+     "name": "fb_module_rules_module_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (module_id) REFERENCES fb_modules(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_module_rules_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_modules",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "archived",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "created_by",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "is_deleted",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "deleted_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_modules_created_by_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (created_by) REFERENCES users(id)"
+    },
+    {
+     "name": "fb_modules_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_questions",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "type",
+     "type": "character varying(30)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "question_text",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "instruction",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "is_template",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "options",
+     "type": "jsonb",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "likert_scale",
+     "type": "jsonb",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "matrix_config",
+     "type": "jsonb",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "numeric_constraints",
+     "type": "jsonb",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "slider_config",
+     "type": "jsonb",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "created_by",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "archived",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "images",
+     "type": "jsonb",
+     "notnull": false,
+     "default": "'[]'::jsonb"
+    },
+    {
+     "name": "is_deleted",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "deleted_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "distributionsziel",
+     "type": "boolean",
+     "notnull": true,
+     "default": "false"
+    },
+    {
+     "name": "qualitaetsziel",
+     "type": "boolean",
+     "notnull": true,
+     "default": "false"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_questions_type_check",
+     "type": "c",
+     "def": "CHECK (((type)::text = ANY ((ARRAY['single_choice'::character varying, 'yesno'::character varying, 'likert'::character varying, 'multiple_choice'::character varying, 'photo_upload'::character varying, 'matrix'::character varying, 'open_text'::character varying, 'open_numeric'::character varying, 'slider'::character varying, 'barcode_scanner'::character varying])::text[])))"
+    },
+    {
+     "name": "valid_likert",
+     "type": "c",
+     "def": "CHECK (((((type)::text = 'likert'::text) AND (likert_scale IS NOT NULL)) OR ((type)::text <> 'likert'::text)))"
+    },
+    {
+     "name": "valid_matrix",
+     "type": "c",
+     "def": "CHECK (((((type)::text = 'matrix'::text) AND (matrix_config IS NOT NULL)) OR ((type)::text <> 'matrix'::text)))"
+    },
+    {
+     "name": "valid_options",
+     "type": "c",
+     "def": "CHECK (((((type)::text = ANY ((ARRAY['single_choice'::character varying, 'multiple_choice'::character varying])::text[])) AND (options IS NOT NULL)) OR ((type)::text <> ALL ((ARRAY['single_choice'::character varying, 'multiple_choice'::character varying])::text[]))))"
+    },
+    {
+     "name": "fb_questions_created_by_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (created_by) REFERENCES users(id)"
+    },
+    {
+     "name": "fb_questions_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_response_answers",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "response_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "question_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "module_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "answer_text",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "answer_numeric",
+     "type": "numeric(15,4)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "answer_json",
+     "type": "jsonb",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "answer_file_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "answered_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "question_type",
+     "type": "character varying(30)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "answer_kind",
+     "type": "character varying(20)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "answer_boolean",
+     "type": "boolean",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_response_answers_answer_kind_check",
+     "type": "c",
+     "def": "CHECK (((answer_kind)::text = ANY ((ARRAY['text'::character varying, 'numeric'::character varying, 'boolean'::character varying, 'json'::character varying, 'file'::character varying])::text[])))"
+    },
+    {
+     "name": "fb_response_answers_module_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (module_id) REFERENCES fb_modules(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_response_answers_question_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (question_id) REFERENCES fb_questions(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_response_answers_response_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (response_id) REFERENCES fb_responses(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_response_answers_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "fb_response_answers_unique_response_question_module",
+     "type": "u",
+     "def": "UNIQUE (response_id, question_id, module_id)"
+    },
+    {
+     "name": "unique_response_answer",
+     "type": "u",
+     "def": "UNIQUE (response_id, question_id, module_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_response_visit_context",
+   "columns": [
+    {
+     "name": "response_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "visit_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "fragebogen_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "opened_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    },
+    {
+     "name": "snapshot",
+     "type": "jsonb",
+     "notnull": true,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_response_visit_context_fragebogen_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (fragebogen_id) REFERENCES fb_fragebogen(id) ON DELETE RESTRICT"
+    },
+    {
+     "name": "fb_response_visit_context_response_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (response_id) REFERENCES fb_responses(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_response_visit_context_visit_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (visit_id) REFERENCES fb_zeiterfassung_submissions(id) ON DELETE RESTRICT"
+    },
+    {
+     "name": "fb_response_visit_context_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (response_id)"
+    },
+    {
+     "name": "fb_response_visit_context_visit_id_fragebogen_id_key",
+     "type": "u",
+     "def": "UNIQUE (visit_id, fragebogen_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_responses",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "fragebogen_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "status",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": "'in_progress'::character varying"
+    },
+    {
+     "name": "started_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "completed_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "zeiterfassung_submission_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_responses_status_check",
+     "type": "c",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['in_progress'::character varying, 'completed'::character varying])::text[])))"
+    },
+    {
+     "name": "fb_responses_fragebogen_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (fragebogen_id) REFERENCES fb_fragebogen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_responses_gebietsleiter_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_responses_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_responses_zeiterfassung_submission_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (zeiterfassung_submission_id) REFERENCES fb_zeiterfassung_submissions(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "fb_responses_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "unique_response",
+     "type": "u",
+     "def": "UNIQUE (fragebogen_id, gebietsleiter_id, market_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_zeiterfassung_submissions",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "response_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "fragebogen_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "fahrzeit_von",
+     "type": "time without time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "fahrzeit_bis",
+     "type": "time without time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "fahrzeit_diff",
+     "type": "interval",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "besuchszeit_von",
+     "type": "time without time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "besuchszeit_bis",
+     "type": "time without time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "besuchszeit_diff",
+     "type": "interval",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "distanz_km",
+     "type": "numeric(10,2)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "kommentar",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "food_prozent",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "market_start_time",
+     "type": "time without time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "market_end_time",
+     "type": "time without time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "calculated_fahrzeit",
+     "type": "interval",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "day_tracking_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "visit_order",
+     "type": "integer",
+     "notnull": false,
+     "default": "1"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_zeiterfassung_submissions_food_prozent_check",
+     "type": "c",
+     "def": "CHECK (((food_prozent >= 0) AND (food_prozent <= 100)))"
+    },
+    {
+     "name": "fb_zeiterfassung_submissions_day_tracking_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (day_tracking_id) REFERENCES fb_day_tracking(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "fb_zeiterfassung_submissions_fragebogen_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (fragebogen_id) REFERENCES fb_fragebogen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_zeiterfassung_submissions_gebietsleiter_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_zeiterfassung_submissions_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_zeiterfassung_submissions_response_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (response_id) REFERENCES fb_responses(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fb_zeiterfassung_submissions_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "unique_zeiterfassung_per_response",
+     "type": "u",
+     "def": "UNIQUE (response_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "fb_zusatz_zeiterfassung",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "entry_date",
+     "type": "date",
+     "notnull": true,
+     "default": "CURRENT_DATE"
+    },
+    {
+     "name": "reason",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "reason_label",
+     "type": "character varying(100)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "zeit_von",
+     "type": "time without time zone",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "zeit_bis",
+     "type": "time without time zone",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "zeit_diff",
+     "type": "interval",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "kommentar",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "is_work_time_deduction",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "day_tracking_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "character varying(50)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "schulung_ort",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fb_zusatz_zeiterfassung_schulung_ort_check",
+     "type": "c",
+     "def": "CHECK (((schulung_ort IS NULL) OR (schulung_ort = ANY (ARRAY['auto'::text, 'buero'::text, 'homeoffice'::text]))))"
+    },
+    {
+     "name": "fb_zusatz_zeiterfassung_day_tracking_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (day_tracking_id) REFERENCES fb_day_tracking(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "fb_zusatz_zeiterfassung_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "gebietsleiter",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "address",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "postal_code",
+     "type": "character varying(10)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "city",
+     "type": "character varying(100)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "phone",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "email",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "profile_picture_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "password_hash",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "is_active",
+     "type": "boolean",
+     "notnull": false,
+     "default": "true"
+    },
+    {
+     "name": "is_test",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "gebietsleiter_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "gebietsleiter_email_key",
+     "type": "u",
+     "def": "UNIQUE (email)"
+    }
+   ]
+  },
+  {
+   "table_name": "gl_onboarding_reads",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "gl_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "feature_key",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "read_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "gl_onboarding_reads_gl_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gl_id) REFERENCES gebietsleiter(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "gl_onboarding_reads_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "gl_onboarding_reads_gl_id_feature_key_key",
+     "type": "u",
+     "def": "UNIQUE (gl_id, feature_key)"
+    }
+   ]
+  },
+  {
+   "table_name": "market_admin_comments",
+   "columns": [
+    {
+     "name": "market_id",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "comment",
+     "type": "text",
+     "notnull": true,
+     "default": "''::text"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "market_admin_comments_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "market_admin_comments_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (market_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "market_visits",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "market_id",
+     "type": "character varying",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "visit_date",
+     "type": "date",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "source",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "market_visits_gebietsleiter_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES gebietsleiter(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "market_visits_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "market_visits_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "market_visits_market_id_visit_date_key",
+     "type": "u",
+     "def": "UNIQUE (market_id, visit_date)"
+    }
+   ]
+  },
+  {
+   "table_name": "markets",
+   "columns": [
+    {
+     "name": "id",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "internal_id",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "address",
+     "type": "character varying(255)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "city",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "postal_code",
+     "type": "character varying(20)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "chain",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "phone",
+     "type": "character varying(50)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "email",
+     "type": "character varying(255)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "character varying(50)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_name",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_email",
+     "type": "character varying(255)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "channel",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "banner",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "branch",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "maingroup",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "subgroup",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "frequency",
+     "type": "integer",
+     "notnull": false,
+     "default": "12"
+    },
+    {
+     "name": "current_visits",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "visit_day",
+     "type": "character varying(50)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "visit_duration",
+     "type": "character varying(50)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "last_visit_date",
+     "type": "date",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "customer_type",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "is_active",
+     "type": "boolean",
+     "notnull": false,
+     "default": "true"
+    },
+    {
+     "name": "is_completed",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "latitude",
+     "type": "numeric(10,8)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "longitude",
+     "type": "numeric(11,8)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "market_tel",
+     "type": "character varying(50)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "market_email",
+     "type": "character varying(255)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "mars_fil",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "markets_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "markets_internal_id_key",
+     "type": "u",
+     "def": "UNIQUE (internal_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "nara_incentive_items",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "submission_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "product_id",
+     "type": "character varying",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "quantity",
+     "type": "integer",
+     "notnull": true,
+     "default": "1"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "nara_incentive_items_product_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (product_id) REFERENCES products(id)"
+    },
+    {
+     "name": "nara_incentive_items_submission_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (submission_id) REFERENCES nara_incentive_submissions(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "nara_incentive_items_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "nara_incentive_submissions",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "character varying",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "nara_incentive_submissions_gebietsleiter_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES gebietsleiter(id)"
+    },
+    {
+     "name": "nara_incentive_submissions_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id)"
+    },
+    {
+     "name": "nara_incentive_submissions_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "product_update_batches",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "notnull": true,
+     "default": "'draft'::text"
+    },
+    {
+     "name": "scheduled_for",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_by",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    },
+    {
+     "name": "applied_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "applied_inserted_count",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "applied_soft_deleted_count",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "error_message",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "product_update_batches_status_check",
+     "type": "c",
+     "def": "CHECK ((status = ANY (ARRAY['draft'::text, 'scheduled'::text, 'processing'::text, 'applied'::text, 'cancelled'::text, 'failed'::text])))"
+    },
+    {
+     "name": "product_update_batches_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "products",
+   "columns": [
+    {
+     "name": "id",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "name",
+     "type": "character varying(500)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "department",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "product_type",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "weight",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "content",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "price",
+     "type": "numeric(10,2)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "pallet_size",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "sku",
+     "type": "character varying(255)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "palette_products",
+     "type": "jsonb",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "artikel_nr",
+     "type": "character varying(255)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "is_active",
+     "type": "boolean",
+     "notnull": true,
+     "default": "true"
+    },
+    {
+     "name": "is_deleted",
+     "type": "boolean",
+     "notnull": true,
+     "default": "false"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "products_department_check",
+     "type": "c",
+     "def": "CHECK (((department)::text = ANY ((ARRAY['pets'::character varying, 'food'::character varying])::text[])))"
+    },
+    {
+     "name": "products_product_type_check",
+     "type": "c",
+     "def": "CHECK (((product_type)::text = ANY ((ARRAY['standard'::character varying, 'display'::character varying, 'palette'::character varying, 'schuette'::character varying])::text[])))"
+    },
+    {
+     "name": "products_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "products_update",
+   "columns": [
+    {
+     "name": "id",
+     "type": "text",
+     "notnull": true,
+     "default": "(gen_random_uuid())::text"
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "department",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "product_type",
+     "type": "text",
+     "notnull": true,
+     "default": "'standard'::text"
+    },
+    {
+     "name": "weight",
+     "type": "text",
+     "notnull": true,
+     "default": "''::text"
+    },
+    {
+     "name": "content",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "pallet_size",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "price",
+     "type": "numeric(10,2)",
+     "notnull": true,
+     "default": "0"
+    },
+    {
+     "name": "sku",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "artikel_nr",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "palette_products",
+     "type": "jsonb",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "is_active",
+     "type": "boolean",
+     "notnull": true,
+     "default": "true"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    },
+    {
+     "name": "batch_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "products_update_department_check",
+     "type": "c",
+     "def": "CHECK ((department = ANY (ARRAY['pets'::text, 'food'::text])))"
+    },
+    {
+     "name": "products_update_product_type_check",
+     "type": "c",
+     "def": "CHECK ((product_type = ANY (ARRAY['standard'::text, 'display'::text, 'palette'::text, 'schuette'::text])))"
+    },
+    {
+     "name": "products_update_batch_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (batch_id) REFERENCES product_update_batches(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "products_update_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "quarter_price_catalog",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "year",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "quarter",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "department",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "item_type",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "artikel_nr",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "catalog_key",
+     "type": "text",
+     "notnull": false,
+     "default": "((((department || ':'::text) || item_type) || ':'::text) || artikel_nr)"
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "units_per_ve",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "price_per_order",
+     "type": "numeric(16,4)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "import_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "source_cell",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "scope_note",
+     "type": "text",
+     "notnull": true,
+     "default": "''::text"
+    },
+    {
+     "name": "source_valid_from",
+     "type": "date",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "source_note",
+     "type": "text",
+     "notnull": true,
+     "default": "''::text"
+    },
+    {
+     "name": "normalized_name",
+     "type": "text",
+     "notnull": false,
+     "default": "normalized_quarter_article_name(name)"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "quarter_price_catalog_artikel_nr_check",
+     "type": "c",
+     "def": "CHECK (((length(TRIM(BOTH FROM artikel_nr)) >= 1) AND (length(TRIM(BOTH FROM artikel_nr)) <= 80)))"
+    },
+    {
+     "name": "quarter_price_catalog_department_check",
+     "type": "c",
+     "def": "CHECK ((department = ANY (ARRAY['food'::text, 'pets'::text])))"
+    },
+    {
+     "name": "quarter_price_catalog_item_type_check",
+     "type": "c",
+     "def": "CHECK ((item_type = ANY (ARRAY['display'::text, 'kartonware'::text, 'einzelprodukt'::text])))"
+    },
+    {
+     "name": "quarter_price_catalog_name_check",
+     "type": "c",
+     "def": "CHECK (((length(TRIM(BOTH FROM name)) >= 1) AND (length(TRIM(BOTH FROM name)) <= 500)))"
+    },
+    {
+     "name": "quarter_price_catalog_price_per_order_check",
+     "type": "c",
+     "def": "CHECK (((price_per_order >= (0)::numeric) AND (price_per_order < (100000000)::numeric)))"
+    },
+    {
+     "name": "quarter_price_catalog_quarter_check",
+     "type": "c",
+     "def": "CHECK (((quarter >= 1) AND (quarter <= 4)))"
+    },
+    {
+     "name": "quarter_price_catalog_units_per_ve_check",
+     "type": "c",
+     "def": "CHECK (((units_per_ve >= 1) AND (units_per_ve <= 100000)))"
+    },
+    {
+     "name": "quarter_price_catalog_year_check",
+     "type": "c",
+     "def": "CHECK (((year >= 2000) AND (year <= 2100)))"
+    },
+    {
+     "name": "quarter_price_catalog_import_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (import_id) REFERENCES quarter_price_imports(id)"
+    },
+    {
+     "name": "quarter_price_catalog_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "quarter_price_catalog_year_quarter_catalog_key_key",
+     "type": "u",
+     "def": "UNIQUE (year, quarter, catalog_key)"
+    }
+   ]
+  },
+  {
+   "table_name": "quarter_price_imports",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "year",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "quarter",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "filename",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "sha256",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "actor_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    },
+    {
+     "name": "source_valid_from",
+     "type": "date",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "source_note",
+     "type": "text",
+     "notnull": true,
+     "default": "''::text"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "quarter_price_imports_quarter_check",
+     "type": "c",
+     "def": "CHECK (((quarter >= 1) AND (quarter <= 4)))"
+    },
+    {
+     "name": "quarter_price_imports_sha256_check",
+     "type": "c",
+     "def": "CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text))"
+    },
+    {
+     "name": "quarter_price_imports_year_check",
+     "type": "c",
+     "def": "CHECK (((year >= 2000) AND (year <= 2100)))"
+    },
+    {
+     "name": "quarter_price_imports_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "users",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "role",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "first_name",
+     "type": "character varying(100)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "last_name",
+     "type": "character varying(100)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "character varying(50)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "users_role_check",
+     "type": "c",
+     "def": "CHECK (((role)::text = ANY ((ARRAY['admin'::character varying, 'gl'::character varying, 'customer'::character varying])::text[])))"
+    },
+    {
+     "name": "users_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "users_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "vorverkauf_entries",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "uuid_generate_v4()"
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "reason",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "notes",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "status",
+     "type": "character varying(20)",
+     "notnull": false,
+     "default": "'completed'::character varying"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "vorverkauf_entries_reason_check",
+     "type": "c",
+     "def": "CHECK (((reason)::text = ANY ((ARRAY['OOS'::character varying, 'Listungslücke'::character varying, 'Platzierung'::character varying, 'Produkttausch'::character varying])::text[])))"
+    },
+    {
+     "name": "vorverkauf_entries_status_check",
+     "type": "c",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'completed'::character varying])::text[])))"
+    },
+    {
+     "name": "vorverkauf_entries_gebietsleiter_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES gebietsleiter(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "vorverkauf_entries_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "vorverkauf_entries_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "vorverkauf_items",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "uuid_generate_v4()"
+    },
+    {
+     "name": "vorverkauf_entry_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "product_id",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "quantity",
+     "type": "integer",
+     "notnull": true,
+     "default": "1"
+    },
+    {
+     "name": "item_type",
+     "type": "character varying(20)",
+     "notnull": false,
+     "default": "'take_out'::character varying"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "vorverkauf_items_item_type_check",
+     "type": "c",
+     "def": "CHECK (((item_type)::text = ANY ((ARRAY['take_out'::character varying, 'replace'::character varying])::text[])))"
+    },
+    {
+     "name": "vorverkauf_items_quantity_check",
+     "type": "c",
+     "def": "CHECK ((quantity > 0))"
+    },
+    {
+     "name": "vorverkauf_items_vorverkauf_entry_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (vorverkauf_entry_id) REFERENCES vorverkauf_entries(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "vorverkauf_items_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "vorverkauf_submission_products",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "submission_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "product_id",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "quantity",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "reason",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "vorverkauf_submission_products_quantity_check",
+     "type": "c",
+     "def": "CHECK ((quantity > 0))"
+    },
+    {
+     "name": "vorverkauf_submission_products_reason_check",
+     "type": "c",
+     "def": "CHECK (((reason)::text = ANY ((ARRAY['OOS'::character varying, 'Listungslücke'::character varying, 'Platzierung'::character varying])::text[])))"
+    },
+    {
+     "name": "vorverkauf_submission_products_submission_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (submission_id) REFERENCES vorverkauf_submissions(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "vorverkauf_submission_products_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "vorverkauf_submissions",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "vorverkauf_welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "notes",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "vorverkauf_submissions_gebietsleiter_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES gebietsleiter(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "vorverkauf_submissions_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "vorverkauf_submissions_vorverkauf_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (vorverkauf_welle_id) REFERENCES vorverkauf_wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "vorverkauf_submissions_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "vorverkauf_wellen",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "image_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "start_date",
+     "type": "date",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "end_date",
+     "type": "date",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "status",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "vorverkauf_wellen_status_check",
+     "type": "c",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['upcoming'::character varying, 'active'::character varying, 'past'::character varying])::text[])))"
+    },
+    {
+     "name": "vorverkauf_wellen_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "vorverkauf_wellen_markets",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "assigned_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "vorverkauf_wellen_markets_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "vorverkauf_wellen_markets_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES vorverkauf_wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "vorverkauf_wellen_markets_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "unique_vorverkauf_welle_market",
+     "type": "u",
+     "def": "UNIQUE (welle_id, market_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wave_quarter_price_audit",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "actor_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    },
+    {
+     "name": "changes",
+     "type": "jsonb",
+     "notnull": true,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "wave_quarter_price_audit_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "image_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "start_date",
+     "type": "date",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "end_date",
+     "type": "date",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "status",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "goal_type",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "goal_percentage",
+     "type": "numeric(5,2)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "goal_value",
+     "type": "numeric(12,2)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "created_by",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "types",
+     "type": "text[]",
+     "notnull": false,
+     "default": "'{}'::text[]"
+    },
+    {
+     "name": "foto_enabled",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "foto_header",
+     "type": "character varying(255)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "foto_description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "foto_only",
+     "type": "boolean",
+     "notnull": false,
+     "default": "false"
+    },
+    {
+     "name": "no_limit_welle",
+     "type": "boolean",
+     "notnull": true,
+     "default": "false"
+    },
+    {
+     "name": "is_deleted",
+     "type": "boolean",
+     "notnull": true,
+     "default": "false"
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "catalog_pricing_required",
+     "type": "boolean",
+     "notnull": true,
+     "default": "false"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "goal_percentage_check",
+     "type": "c",
+     "def": "CHECK (((((goal_type)::text = 'percentage'::text) AND (goal_percentage IS NOT NULL) AND (goal_percentage >= (0)::numeric) AND (goal_percentage <= (100)::numeric)) OR (((goal_type)::text = 'value'::text) AND (goal_value IS NOT NULL) AND (goal_value >= (0)::numeric))))"
+    },
+    {
+     "name": "wellen_goal_type_check",
+     "type": "c",
+     "def": "CHECK (((goal_type)::text = ANY ((ARRAY['percentage'::character varying, 'value'::character varying])::text[])))"
+    },
+    {
+     "name": "wellen_status_check",
+     "type": "c",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['upcoming'::character varying, 'active'::character varying, 'past'::character varying])::text[])))"
+    },
+    {
+     "name": "wellen_created_by_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (created_by) REFERENCES users(id)"
+    },
+    {
+     "name": "wellen_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_displays",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "target_number",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "item_value",
+     "type": "numeric(10,2)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "picture_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "display_order",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "image_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "ve",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "ve_size",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "vpe",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "artikel_nr",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "catalog_key",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "catalog_ve_size",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "catalog_order_price",
+     "type": "numeric",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "wellen_displays_target_number_check",
+     "type": "c",
+     "def": "CHECK ((target_number > 0))"
+    },
+    {
+     "name": "fk_welle_displays",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_displays_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_displays_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_einzelprodukte",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "target_number",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "item_value",
+     "type": "numeric(10,2)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "picture_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "einzelprodukt_order",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "image_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "ve",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "ve_size",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "vpe",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "artikel_nr",
+     "type": "character varying",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "catalog_key",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "catalog_ve_size",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "catalog_order_price",
+     "type": "numeric",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "wellen_einzelprodukte_target_number_check",
+     "type": "c",
+     "def": "CHECK ((target_number > 0))"
+    },
+    {
+     "name": "fk_welle_einzelprodukte",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_einzelprodukte_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_einzelprodukte_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_gl_progress",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "item_type",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "item_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "current_number",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "value_per_unit",
+     "type": "numeric(10,2)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "wellen_gl_progress_current_number_check",
+     "type": "c",
+     "def": "CHECK ((current_number >= 0))"
+    },
+    {
+     "name": "wellen_gl_progress_item_type_check",
+     "type": "c",
+     "def": "CHECK (((item_type)::text = ANY ((ARRAY['display'::character varying, 'kartonware'::character varying, 'palette'::character varying, 'schuette'::character varying, 'einzelprodukt'::character varying])::text[])))"
+    },
+    {
+     "name": "fk_welle_gl_progress_gl",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES users(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "fk_welle_gl_progress_welle",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_gl_progress_gebietsleiter_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_gl_progress_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE SET NULL"
+    },
+    {
+     "name": "wellen_gl_progress_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_gl_progress_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "unique_gl_item_progress",
+     "type": "u",
+     "def": "UNIQUE (welle_id, gebietsleiter_id, item_type, item_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_kartonware",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "target_number",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "item_value",
+     "type": "numeric(10,2)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "picture_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "kartonware_order",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "image_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "ve",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "ve_size",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "vpe",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "artikel_nr",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "catalog_key",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "catalog_ve_size",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "catalog_order_price",
+     "type": "numeric",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "wellen_kartonware_target_number_check",
+     "type": "c",
+     "def": "CHECK ((target_number > 0))"
+    },
+    {
+     "name": "fk_welle_kartonware",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_kartonware_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_kartonware_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_kw_days",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "kw",
+     "type": "character varying(10)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "days",
+     "type": "text[]",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "kw_order",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fk_welle_kw_days",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_kw_days_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_kw_days_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_markets",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "assigned_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fk_welle_markets_market",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "fk_welle_markets_welle",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_markets_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_markets_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_markets_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "unique_welle_market",
+     "type": "u",
+     "def": "UNIQUE (welle_id, market_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_paletten",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "size",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "picture_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "palette_order",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "image_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fk_welle_paletten",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_paletten_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_paletten_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_paletten_products",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "palette_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "value_per_ve",
+     "type": "numeric(10,2)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "ve",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "ean",
+     "type": "character varying(50)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "product_order",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "target_number",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "item_value",
+     "type": "numeric",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "image_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "picture_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fk_palette_products",
+     "type": "f",
+     "def": "FOREIGN KEY (palette_id) REFERENCES wellen_paletten(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_paletten_products_palette_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (palette_id) REFERENCES wellen_paletten(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_paletten_products_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_photo_tags",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "tag_name",
+     "type": "character varying(100)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "tag_type",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "tag_order",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "wellen_photo_tags_tag_type_check",
+     "type": "c",
+     "def": "CHECK (((tag_type)::text = ANY ((ARRAY['fixed'::character varying, 'optional'::character varying])::text[])))"
+    },
+    {
+     "name": "wellen_photo_tags_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_photo_tags_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_photos",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "character varying(50)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "photo_url",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "tags",
+     "type": "text[]",
+     "notnull": false,
+     "default": "'{}'::text[]"
+    },
+    {
+     "name": "submission_batch_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "comment",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "wellen_photos_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_photos_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_schuetten",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "size",
+     "type": "character varying(100)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "picture_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "schuette_order",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "image_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fk_welle_schuetten",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_schuetten_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_schuetten_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_schuetten_products",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "schuette_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "name",
+     "type": "character varying(255)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "value_per_ve",
+     "type": "numeric(10,2)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "ve",
+     "type": "integer",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "ean",
+     "type": "character varying(50)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "product_order",
+     "type": "integer",
+     "notnull": false,
+     "default": "0"
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "target_number",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "item_value",
+     "type": "numeric",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "image_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "picture_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "fk_schuette_products",
+     "type": "f",
+     "def": "FOREIGN KEY (schuette_id) REFERENCES wellen_schuetten(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_schuetten_products_schuette_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (schuette_id) REFERENCES wellen_schuetten(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_schuetten_products_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_submission_price_corrections",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "actor_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    },
+    {
+     "name": "preview_token",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "changes",
+     "type": "jsonb",
+     "notnull": true,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "wellen_submission_price_corrections_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    }
+   ]
+  },
+  {
+   "table_name": "wellen_submissions",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "welle_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "market_id",
+     "type": "text",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "item_type",
+     "type": "character varying(20)",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "item_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "quantity",
+     "type": "integer",
+     "notnull": true,
+     "default": "0"
+    },
+    {
+     "name": "value_per_unit",
+     "type": "numeric(10,2)",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "notnull": false,
+     "default": "now()"
+    },
+    {
+     "name": "delivery_photo_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "photo_url",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "parent_palette_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "submission_batch_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "artikel_nr",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "order_quantity",
+     "type": "numeric",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "order_unit",
+     "type": "text",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "order_unit_price",
+     "type": "numeric",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "ve_size",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "price_year",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "price_quarter",
+     "type": "integer",
+     "notnull": false,
+     "default": null
+    },
+    {
+     "name": "price_source_id",
+     "type": "uuid",
+     "notnull": false,
+     "default": null
+    }
+   ],
+   "constraints": [
+    {
+     "name": "wellen_submissions_item_type_check",
+     "type": "c",
+     "def": "CHECK (((item_type)::text = ANY ((ARRAY['display'::character varying, 'kartonware'::character varying, 'palette'::character varying, 'schuette'::character varying, 'einzelprodukt'::character varying])::text[])))"
+    },
+    {
+     "name": "wellen_submissions_gebietsleiter_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES gebietsleiter(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_submissions_market_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (market_id) REFERENCES markets(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_submissions_price_source_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (price_source_id) REFERENCES quarter_price_catalog(id)"
+    },
+    {
+     "name": "wellen_submissions_welle_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (welle_id) REFERENCES wellen(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "wellen_submissions_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "wellen_submissions_submission_batch_item_key",
+     "type": "u",
+     "def": "UNIQUE (submission_batch_id, item_type, item_id)"
+    }
+   ]
+  },
+  {
+   "table_name": "zeiterfassung_wochen_checks",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "notnull": true,
+     "default": "gen_random_uuid()"
+    },
+    {
+     "name": "gebietsleiter_id",
+     "type": "uuid",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "week_start_date",
+     "type": "date",
+     "notnull": true,
+     "default": null
+    },
+    {
+     "name": "confirmed_at",
+     "type": "timestamp with time zone",
+     "notnull": true,
+     "default": "now()"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "zeiterfassung_wochen_checks_gebietsleiter_id_fkey",
+     "type": "f",
+     "def": "FOREIGN KEY (gebietsleiter_id) REFERENCES gebietsleiter(id) ON DELETE CASCADE"
+    },
+    {
+     "name": "zeiterfassung_wochen_checks_pkey",
+     "type": "p",
+     "def": "PRIMARY KEY (id)"
+    },
+    {
+     "name": "zeiterfassung_wochen_checks_gebietsleiter_id_week_start_dat_key",
+     "type": "u",
+     "def": "UNIQUE (gebietsleiter_id, week_start_date)"
+    }
+   ]
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { supabase, createFreshClient } from '../config/supabase';
 import { sendInternalError } from '../utils/httpErrors';
+import { applyArchiveScope, archivedWaveIds, resolveArchiveScope } from '../utils/dataArchive';
 
 const router = Router();
 const WELLEN_SUBMISSION_ACTIVITY_SELECT = 'id, welle_id, gebietsleiter_id, market_id, item_type, item_id, quantity, value_per_unit, created_at';
@@ -34,21 +35,30 @@ router.get('/', async (req: Request, res: Response) => {
     console.log('Fetching combined activities...');
     
     const freshClient = createFreshClient();
+    // The live feed only shows data outside closed years (Jahresabschluss).
+    const archiveScope = await resolveArchiveScope(req, freshClient, { archiveId: '' });
+    const hiddenWaveIds = archiveScope.kind === 'current' ? [...(await archivedWaveIds(freshClient, archiveScope.archives))] : [];
+    // Short id lists are filtered in the database; very long ones would make
+    // the request URL too long, so those are filtered from a wider window.
+    const filterWavesInDb = hiddenWaveIds.length <= 300;
     
     // Fetch vorbestellungen (wellen_submissions - individual market submissions)
-    const { data: progressData, error: progressError } = await freshClient
+    let progressQuery = freshClient
       .from('wellen_submissions')
       .select(WELLEN_SUBMISSION_ACTIVITY_SELECT)
-      .order('created_at', { ascending: false })
-      .range(0, 100);
+      .order('created_at', { ascending: false });
+    if (hiddenWaveIds.length && filterWavesInDb) progressQuery = progressQuery.not('welle_id', 'in', `(${hiddenWaveIds.join(',')})`);
+    const { data: progressRows, error: progressError } = await progressQuery.range(0, filterWavesInDb ? 100 : 999);
+    const hiddenWaves = new Set(hiddenWaveIds);
+    const progressData = (progressRows || []).filter(p => !hiddenWaves.has(String(p.welle_id))).slice(0, 101);
     
     if (progressError) console.error('Progress error:');
     
     // Fetch vorverkäufe
-    const { data: vorverkaufData, error: vorverkaufError } = await freshClient
+    const { data: vorverkaufData, error: vorverkaufError } = await applyArchiveScope(freshClient
       .from('vorverkauf_entries')
       .select(VORVERKAUF_ENTRY_ACTIVITY_SELECT)
-      .order('created_at', { ascending: false })
+      .order('created_at', { ascending: false }), archiveScope, 'created_at', 'timestamp')
       .range(0, 100);
     
     if (vorverkaufError) console.error('Vorverkauf error:');
@@ -377,7 +387,7 @@ router.get('/', async (req: Request, res: Response) => {
     });
     
     // Fetch NARA incentive submissions
-    const { data: naraData, error: naraError } = await freshClient
+    const { data: naraData, error: naraError } = await applyArchiveScope(freshClient
       .from('nara_incentive_submissions')
       .select(`
         id, gebietsleiter_id, market_id, created_at,
@@ -388,7 +398,7 @@ router.get('/', async (req: Request, res: Response) => {
           products ( name, price )
         )
       `)
-      .order('created_at', { ascending: false })
+      .order('created_at', { ascending: false }), archiveScope, 'created_at', 'timestamp')
       .range(0, 100);
     
     if (naraError) console.error('NARA error:');

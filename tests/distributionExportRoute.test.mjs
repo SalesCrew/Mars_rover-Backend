@@ -23,7 +23,9 @@ const tables = {
   ],
   fb_response_answers: ['start', 'end', 'outside', 'q3-response'].map((id, i) => ({ response_id: id, question_id: 'item', answer_boolean: i !== 1 })),
   markets: [{ id: 'market', name: 'Testmarkt', chain: 'Wau Miau', internal_id: '123' }],
-  users: [{ id: 'gl', first_name: 'Test', last_name: 'GL' }]
+  users: [{ id: 'gl', first_name: 'Test', last_name: 'GL' }],
+  // Jahresabschluss table after its migration, with no closed year.
+  data_archives: []
 };
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input));

@@ -88,6 +88,16 @@ export async function createCustomerAccessHarness({
       'utf8'
     )
   );
+  // Post-deploy state of the Jahresabschluss migration (no archive closed yet).
+  // This harness has only a subset of tables, so SQL function bodies are not validated here.
+  await db.exec('SET check_function_bodies = off');
+  await db.exec(
+    await readFile(
+      new URL('../../supabase/migrations/20261211100000_year_archive.sql', import.meta.url),
+      'utf8'
+    )
+  );
+  await db.exec('SET check_function_bodies = on');
   const seedAuth = async (uid, email, role, first, last) => {
     await db.query('insert into auth.users values($1)', [uid]);
     if (role !== 'customer')

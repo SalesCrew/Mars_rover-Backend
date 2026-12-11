@@ -2,6 +2,7 @@ import { hasAdminReadAccess, requireAdminRead, AuthRequest, getAuthenticatedGlId
 import { Router, Request, Response, NextFunction } from 'express';
 import { supabase, createFreshClient } from '../config/supabase';
 import { sendInternalError } from '../utils/httpErrors';
+import { applyArchiveScope, resolveArchiveScope, sendArchiveScopeError } from '../utils/dataArchive';
 
 const router = Router();
 const VORVERKAUF_ENTRY_SELECT = 'id, gebietsleiter_id, market_id, reason, notes, status, created_at';
@@ -80,6 +81,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     } else if (glId && typeof glId === 'string') {
       query = query.eq('gebietsleiter_id', glId);
     }
+    query = applyArchiveScope(query, await resolveArchiveScope(req, freshClient), 'created_at', 'timestamp');
 
     const { data: entries, error: entriesError } = await query;
 
@@ -169,6 +171,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     console.log(`✅ Fetched ${response.length} vorverkauf entries`);
     res.json(response);
   } catch (error: any) {
+    if (sendArchiveScopeError(res, error)) return;
     console.error('❌ Error fetching vorverkauf entries:');
     sendInternalError(res);
   }

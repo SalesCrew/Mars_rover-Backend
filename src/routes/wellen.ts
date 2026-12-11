@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { createFreshClient } from '../config/supabase';
 import ExcelJS from 'exceljs';
 import { sendInternalError } from '../utils/httpErrors';
+import { applyWaveArchiveScope, resolveArchiveScope, sendArchiveScopeError } from '../utils/dataArchive';
 import { ZOOFACHHANDEL_CHAINS } from '../utils/marketChainNormalization';
 import { summarizeWellenPhotosByMarket, type WellenPhotoMarketRow } from '../utils/wellenPhotoHistory';
 import { createWellePriceCorrectionRouter } from './wellePriceCorrection';
@@ -11,6 +12,12 @@ import { createQuarterCatalogRouter } from './quarterCatalog';
 import { catalogErrorMessage, prepareWaveCatalog, catalogItemMeta, catalogItemColumns } from '../utils/quarterPricing';
 
 const router = Router();
+
+async function mapInBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
+  return out;
+}
 router.use(createQuarterCatalogRouter());
 router.use(createWellePriceCorrectionRouter());
 
@@ -564,6 +571,8 @@ router.get('/dashboard/chain-averages', async (req: AuthRequest, res: Response) 
       : [getAuthenticatedGlId(req.user)].filter(Boolean) as string[];
     const isNoneSelected = glFilter.includes('__none__');
     const chainFilterIncludesOnlyTestGLs = glFilter.length > 0 && glFilter.every(id => testGLIdsChain.has(id));
+    // Closed years (Jahresabschluss) are left out unless a date range or ?archive= is given.
+    const chainArchiveScope = await resolveArchiveScope(req, freshClient, { explicitRange: Boolean(startDate || endDate) });
    
     console.log('Fetching chain averages...', {
       glFilter: glFilter.length > 0 ? (isNoneSelected ? 'NONE' : glFilter.join(', ')) : 'ALL',
@@ -637,6 +646,7 @@ router.get('/dashboard/chain-averages', async (req: AuthRequest, res: Response) 
         if (endDate) {
           wellenQuery = wellenQuery.lte('start_date', endDate);
         }
+        wellenQuery = applyWaveArchiveScope(wellenQuery, chainArchiveScope);
         
         const { data: filteredWellen } = await wellenQuery;
         const filteredWellenIds = (filteredWellen || []).map(w => w.id);
@@ -804,6 +814,7 @@ router.get('/dashboard/chain-averages', async (req: AuthRequest, res: Response) 
         let wellenQuery = freshClient.from('wellen').select('id').eq('no_limit_welle', false).eq('is_deleted', false);
         if (startDate) wellenQuery = wellenQuery.gte('end_date', startDate);
         if (endDate) wellenQuery = wellenQuery.lte('start_date', endDate);
+        wellenQuery = applyWaveArchiveScope(wellenQuery, chainArchiveScope);
         const { data: filteredWellen } = await wellenQuery;
         const filteredWellenIds = (filteredWellen || []).map(w => w.id);
         
@@ -941,6 +952,7 @@ router.get('/dashboard/chain-averages', async (req: AuthRequest, res: Response) 
         let wellenQuery = freshClient.from('wellen').select('id, goal_value, goal_type').eq('no_limit_welle', false).eq('is_deleted', false);
         if (startDate) wellenQuery = wellenQuery.gte('end_date', startDate);
         if (endDate) wellenQuery = wellenQuery.lte('start_date', endDate);
+        wellenQuery = applyWaveArchiveScope(wellenQuery, chainArchiveScope);
         const { data: filteredWellen } = await wellenQuery;
         const filteredWellenIds = (filteredWellen || []).map(w => w.id);
         
@@ -1180,6 +1192,7 @@ router.get('/dashboard/chain-averages', async (req: AuthRequest, res: Response) 
         let wellenQuery = freshClient.from('wellen').select('id, goal_value, goal_type').eq('no_limit_welle', false).eq('is_deleted', false);
         if (startDate) wellenQuery = wellenQuery.gte('end_date', startDate);
         if (endDate) wellenQuery = wellenQuery.lte('start_date', endDate);
+        wellenQuery = applyWaveArchiveScope(wellenQuery, chainArchiveScope);
         const { data: filteredWellen } = await wellenQuery;
         const filteredWellenIds = (filteredWellen || []).map(w => w.id);
         
@@ -1371,6 +1384,7 @@ router.get('/dashboard/chain-averages', async (req: AuthRequest, res: Response) 
     console.log(`✅ Fetched chain averages for ${chainAverages.length} chains`);
     res.json(chainAverages);
   } catch (error: any) {
+    if (sendArchiveScopeError(res, error)) return;
     console.error('❌ Error fetching chain averages:');
     sendInternalError(res);
   }
@@ -1417,19 +1431,28 @@ router.get('/dashboard/waves', async (req: AuthRequest, res: Response) => {
     // Check if the active filter includes ONLY test GLs (show their data) or real GLs
     const filterIncludesOnlyTestGLs = glFilter.length > 0 && glFilter.every(id => testGLIds.has(id));
 
-    // Fetch active, upcoming, and recently finished waves
-    const { data: wellen, error: wellenError } = await freshClient
+    // Fetch active, upcoming, and recently finished waves. With ?archive=<id>
+    // the waves of that closed year are returned instead; closed years are
+    // otherwise left out (GL requests are never filtered).
+    const archiveScope = await resolveArchiveScope(req, freshClient);
+    const isArchiveView = archiveScope.kind === 'archive';
+    let wavesQuery = freshClient
       .from('wellen')
       .select(WELLE_SELECT_COLUMNS)
-      .eq('is_deleted', false)
-      .or(`status.eq.active,status.eq.upcoming,and(status.eq.past,end_date.gte.${threeDaysAgo.toISOString().split('T')[0]})`)
-      .order('start_date', { ascending: false });
+      .eq('is_deleted', false);
+    if (!isArchiveView) {
+      wavesQuery = wavesQuery.or(`status.eq.active,status.eq.upcoming,and(status.eq.past,end_date.gte.${threeDaysAgo.toISOString().split('T')[0]})`);
+    }
+    const { data: wellen, error: wellenError } = await applyWaveArchiveScope(wavesQuery, archiveScope)
+      .order(isArchiveView ? 'end_date' : 'start_date', { ascending: false });
 
 
     if (wellenError) throw wellenError;
 
-    const wavesProgress = await Promise.all(
-      (wellen || []).map(async (welle) => {
+    // An archived year can hold ~100 waves with ~10 queries each; those are
+    // computed a few waves at a time instead of all at once.
+    const wavesProgress = await mapInBatches(
+      wellen || [], isArchiveView ? 4 : Number.MAX_SAFE_INTEGER, async (welle) => {
         // Fetch displays (conditionally based on item type filter) - use fresh client
         let displays: any[] = [];
         if (!itemType || itemType === 'displays') {
@@ -1611,8 +1634,11 @@ router.get('/dashboard/waves', async (req: AuthRequest, res: Response) => {
         // Determine status - for Vorbesteller waves with kw_days, use KW-based status
         let status = welle.status === 'past' ? 'finished' : welle.status;
         
-        // If wave has kw_days (Vorbesteller), override status based on KW selling period
-        if (kwDaysData && Array.isArray(kwDaysData) && kwDaysData.length > 0) {
+        // If wave has kw_days (Vorbesteller), override status based on KW selling period.
+        // Archived waves ended in a closed year; their week numbers carry no year.
+        if (isArchiveView) {
+          status = 'finished';
+        } else if (kwDaysData && Array.isArray(kwDaysData) && kwDaysData.length > 0) {
           const kwStatus = isWaveInKWSellPeriod(kwDaysData);
           if (kwStatus === 'before') {
             status = 'upcoming';
@@ -1670,12 +1696,13 @@ router.get('/dashboard/waves', async (req: AuthRequest, res: Response) => {
           fotoEnabled: welle.foto_enabled || false,
           photoCount
         };
-      })
+      }
     );
 
     console.log(`✅ Fetched ${wavesProgress.length} waves for dashboard`);
     res.json(wavesProgress);
   } catch (error: any) {
+    if (sendArchiveScopeError(res, error)) return;
     console.error('❌ Error fetching waves:');
     sendInternalError(res);
   }
@@ -1684,16 +1711,20 @@ router.get('/dashboard/waves', async (req: AuthRequest, res: Response) => {
 // ============================================================================
 // GET ALL WELLEN
 // ============================================================================
-router.get('/', async (req: Request, res: Response) => {
+router.get('/', async (req: AuthRequest, res: Response) => {
   try {
     // Use a fresh client to avoid any potential caching issues
     const freshClient = createFreshClient();
+    // Admin lists leave waves of closed years out; ?archive=<id> returns
+    // exactly the waves of that year. GL requests are never filtered.
+    const archiveScope = await resolveArchiveScope(req, freshClient);
+    const isArchiveView = archiveScope.kind === 'archive';
     
     // Fetch all wellen
-    const { data: wellen, error: wellenError } = await freshClient
+    const { data: wellen, error: wellenError } = await applyWaveArchiveScope(freshClient
       .from('wellen')
       .select(WELLE_SELECT_COLUMNS)
-      .eq('is_deleted', false)
+      .eq('is_deleted', false), archiveScope)
       .order('created_at', { ascending: false });
 
     if (wellenError) {
@@ -1704,8 +1735,8 @@ router.get('/', async (req: Request, res: Response) => {
     console.log(`✅ Fetched ${wellen?.length || 0} wellen`);
 
     // For each welle, fetch related data (all using fresh client)
-    const wellenWithDetails = await Promise.all(
-      (wellen || []).map(async (welle) => {
+    const wellenWithDetails = await mapInBatches(
+      wellen || [], isArchiveView ? 4 : Number.MAX_SAFE_INTEGER, async (welle) => {
         // Fetch displays
         const { data: displays } = await freshClient
           .from('wellen_displays')
@@ -1836,7 +1867,10 @@ router.get('/', async (req: Request, res: Response) => {
 
         // Determine status - for Vorbesteller waves with kw_days, use KW-based status (same logic as dashboard)
         let finalStatus = welle.status;
-        if (kwDays && Array.isArray(kwDays) && kwDays.length > 0) {
+        if (isArchiveView) {
+          // Archived waves ended in a closed year; their week numbers carry no year.
+          finalStatus = 'past';
+        } else if (kwDays && Array.isArray(kwDays) && kwDays.length > 0) {
           const kwStatus = isWaveInKWSellPeriod(kwDays);
           if (kwStatus === 'before') {
             finalStatus = 'upcoming';
@@ -1957,11 +1991,12 @@ router.get('/', async (req: Request, res: Response) => {
               .reduce((sum, p) => sum + (aggregateValue(p)), 0);
           })()
         };
-      })
+      }
     );
 
     res.json(wellenWithDetails);
   } catch (error: any) {
+    if (sendArchiveScopeError(res, error)) return;
     console.error('❌ Error fetching wellen:');
     sendInternalError(res);
   }

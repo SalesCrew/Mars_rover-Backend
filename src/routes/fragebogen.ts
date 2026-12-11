@@ -6,6 +6,7 @@ import deferredQuestionnairesRouter from './deferredQuestionnaires';
 import ExcelJS from 'exceljs';
 import { createFreshClient } from '../config/supabase';
 import { sendCodedError, sendInternalError } from '../utils/httpErrors';
+import { applyArchiveScope, isVisibleInScope, resolveArchiveScope, sendArchiveScopeError } from '../utils/dataArchive';
 import { normalizeMarketChain, matchesMarketChainFilter } from '../utils/marketChainNormalization';
 import {
   distributionReportingQuarter,
@@ -4503,10 +4504,12 @@ router.get('/zeiterfassung/gl/:glId', requireSelfOrAdmin(req => req.params.glId)
  * GET /api/fragebogen/zeiterfassung/admin
  * Get all zeiterfassung submissions grouped by date for admin view
  */
-router.get('/zeiterfassung/admin', requireAdminRead, async (req: Request, res: Response) => {
+router.get('/zeiterfassung/admin', requireAdminRead, async (req: AuthRequest, res: Response) => {
   try {
     const freshClient = createFreshClient();
     const { start_date, end_date, gl_id } = req.query;
+    // Jahresabschluss: closed years load only with ?archive=<id>.
+    const archiveScope = await resolveArchiveScope(req, freshClient, { explicitRange: Boolean(start_date || end_date) });
 
     const PAGE_SIZE = 1000;
     let offset = 0;
@@ -4520,7 +4523,9 @@ router.get('/zeiterfassung/admin', requireAdminRead, async (req: Request, res: R
           gebietsleiter:users!gebietsleiter_id (id, first_name, last_name),
           market:markets (id, name, chain, address, postal_code, city)
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true });
+      pageQuery = applyArchiveScope(pageQuery, archiveScope, 'created_at', 'timestamp');
 
       // Filter by date range if provided
       if (start_date) {
@@ -4547,6 +4552,7 @@ router.get('/zeiterfassung/admin', requireAdminRead, async (req: Request, res: R
 
     res.json(allRows);
   } catch (error: any) {
+    if (sendArchiveScopeError(res, error)) return;
     console.error('Error fetching admin zeiterfassung');
     sendInternalError(res);
   }
@@ -4888,10 +4894,11 @@ router.get('/zusatz-zeiterfassung/:glId', requireSelfOrAdmin(req => req.params.g
  * GET /api/fragebogen/zusatz-zeiterfassung/all
  * Get all zusatz zeiterfassung entries (for admin)
  */
-router.get('/zusatz-zeiterfassung-all', requireAdminRead, async (req: Request, res: Response) => {
+router.get('/zusatz-zeiterfassung-all', requireAdminRead, async (req: AuthRequest, res: Response) => {
   try {
     const freshClient = createFreshClient();
     const { start_date, end_date } = req.query;
+    const archiveScope = await resolveArchiveScope(req, freshClient, { explicitRange: Boolean(start_date || end_date) });
 
     // Supabase/PostgREST can cap rows per request (commonly 1000),
     // so fetch in pages to avoid silent truncation.
@@ -4903,7 +4910,9 @@ router.get('/zusatz-zeiterfassung-all', requireAdminRead, async (req: Request, r
       let pageQuery = freshClient
         .from('fb_zusatz_zeiterfassung')
         .select(FB_ZUSATZ_ZEITERFASSUNG_SELECT)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true });
+      pageQuery = applyArchiveScope(pageQuery, archiveScope, 'entry_date', 'date');
 
       if (start_date) {
         pageQuery = pageQuery.gte('entry_date', start_date);
@@ -4936,6 +4945,7 @@ router.get('/zusatz-zeiterfassung-all', requireAdminRead, async (req: Request, r
     console.log(`✅ Fetched ${enriched.length} zusatz zeiterfassung entries`);
     res.json(enriched);
   } catch (error: any) {
+    if (sendArchiveScopeError(res, error)) return;
     console.error('Error getting all zusatz zeiterfassung');
     sendInternalError(res);
   }
@@ -5129,17 +5139,31 @@ const findPendingActiveDay = async (
 };
 
 // GET ALL DAY TRACKING (for admin)
-router.get('/day-tracking-all', requireAdminRead, async (req: Request, res: Response) => {
+router.get('/day-tracking-all', requireAdminRead, async (req: AuthRequest, res: Response) => {
   try {
     const freshClient = createFreshClient();
-    const { data, error } = await freshClient
-      .from('fb_day_tracking')
-      .select('gebietsleiter_id, tracking_date, day_start_time, day_end_time, skipped_first_fahrzeit, km_stand_start, km_stand_end, vehicle_usage, vehicle_start_time, status, updated_at')
-      .order('tracking_date', { ascending: false });
-
-    if (error) throw error;
-    res.json(data || []);
+    const { start_date, end_date } = req.query;
+    const archiveScope = await resolveArchiveScope(req, freshClient, { explicitRange: Boolean(start_date || end_date) });
+    // Read in pages: PostgREST caps a single response (commonly 1000 rows).
+    const PAGE_SIZE = 1000;
+    const rows: any[] = [];
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      let pageQuery = freshClient
+        .from('fb_day_tracking')
+        .select('gebietsleiter_id, tracking_date, day_start_time, day_end_time, skipped_first_fahrzeit, km_stand_start, km_stand_end, vehicle_usage, vehicle_start_time, status, updated_at')
+        .order('tracking_date', { ascending: false })
+        .order('id', { ascending: true });
+      pageQuery = applyArchiveScope(pageQuery, archiveScope, 'tracking_date', 'date');
+      if (typeof start_date === 'string' && start_date) pageQuery = pageQuery.gte('tracking_date', start_date);
+      if (typeof end_date === 'string' && end_date) pageQuery = pageQuery.lte('tracking_date', end_date);
+      const { data, error } = await pageQuery.range(offset, offset + PAGE_SIZE - 1);
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < PAGE_SIZE) break;
+    }
+    res.json(rows);
   } catch (error: any) {
+    if (sendArchiveScopeError(res, error)) return;
     console.error('Error getting all day tracking');
     sendInternalError(res);
   }
@@ -6585,7 +6609,7 @@ router.get('/fragebogen/:id/export.xlsx', requireAdminRead, async (req: Request,
 // FRAGEBOGEN DISTRIBUTION EXPORT (Monatlich, Ja/Nein)
 // POST /api/fragebogen/fragebogen/distribution-export.xlsx
 // ============================================================================
-router.post('/fragebogen/distribution-export.xlsx', requireAdminRead, async (req: Request, res: Response) => {
+router.post('/fragebogen/distribution-export.xlsx', requireAdminRead, async (req: AuthRequest, res: Response) => {
   try {
     const fragebogenIds: string[] = Array.from(new Set((req.body?.fragebogen_ids || []).filter(Boolean)));
     let questionIds: string[] = Array.from(new Set((req.body?.question_ids || []).filter(Boolean)));
@@ -6716,10 +6740,17 @@ router.post('/fragebogen/distribution-export.xlsx', requireAdminRead, async (req
       questionAnalysisById.set(question.id, analysis);
     }
 
+    // Jahresabschluss: without a date range, closed years stay out of the
+    // export; archive_id exports exactly one closed year.
+    const archiveScope = await resolveArchiveScope(req, freshClient, {
+      explicitRange: Boolean(req.body?.start_date || req.body?.end_date),
+      archiveId: req.body?.archive_id ?? '',
+    });
     const responses = await fetchPagedDistributionResponses(freshClient, fragebogenIds);
 
     const completedResponses = (responses || []).filter((r: any) =>
-      r.market_id && isInDistributionExportDateRange(r.completed_at, dateRange)
+      r.market_id && isInDistributionExportDateRange(r.completed_at, dateRange) &&
+      isVisibleInScope(r.completed_at, archiveScope, 'timestamp')
     );
     const marketIds = Array.from(new Set(completedResponses.map((r: any) => r.market_id).filter(Boolean)));
     const glIds = Array.from(new Set(completedResponses.map((r: any) => r.gebietsleiter_id).filter(Boolean)));
@@ -6866,6 +6897,7 @@ router.post('/fragebogen/distribution-export.xlsx', requireAdminRead, async (req
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     res.status(200).send(workbookBuffer);
   } catch (error: any) {
+    if (!res.headersSent && sendArchiveScopeError(res, error)) return;
     console.error('Error generating distribution export:');
     if (!res.headersSent) {
       sendInternalError(res);
